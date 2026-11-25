@@ -1,12 +1,33 @@
+import { UnavailableBlock } from '@/components/ui/UnavailableBlock'
 import type { SensorProbe } from '@/types/dashboard'
 
 type SensorFleetProps = {
-  sensors: SensorProbe[]
-  onlineLabel: string
-  totalThroughput: string
+  sensors: SensorProbe[] | null
+  onlineLabel?: string
+  totalThroughput?: string
 }
 
 export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFleetProps) {
+  if (sensors == null) {
+    return (
+      <div className="flex h-full flex-col p-6">
+        <div className="border-b border-border-restrained pb-3">
+          <div className="font-mono text-[10px] font-semibold tracking-[0.2em] text-primary-bright uppercase">
+            Сенсорная сеть
+          </div>
+          <h3 className="font-display text-lg font-bold text-text-primary">
+            Парк сенсоров
+          </h3>
+        </div>
+        <UnavailableBlock
+          className="mt-4 min-h-[240px] flex-1"
+          title="Sensor fleet недоступен"
+          description="Backend не публикует API парка сенсоров. Sensor работает вне Compose; фиктивный список не показывается."
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-full flex-col justify-between p-6">
       <div>
@@ -19,9 +40,11 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
               Телеметрия парка сенсоров
             </h3>
           </div>
-          <span className="rounded border border-primary-violet/30 bg-canvas px-2 py-0.5 font-mono text-[11px] text-primary-bright">
-            {onlineLabel}
-          </span>
+          {onlineLabel ? (
+            <span className="rounded border border-primary-violet/30 bg-canvas px-2 py-0.5 font-mono text-[11px] text-primary-bright">
+              {onlineLabel}
+            </span>
+          ) : null}
         </div>
 
         <div className="mt-4 space-y-2">
@@ -67,10 +90,12 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-border-restrained pt-3 font-mono text-[11px] text-text-faint">
-        <span>Общая скорость приёма:</span>
-        <span className="font-bold text-primary-bright">{totalThroughput}</span>
-      </div>
+      {totalThroughput ? (
+        <div className="mt-4 flex items-center justify-between border-t border-border-restrained pt-3 font-mono text-[11px] text-text-faint">
+          <span>Общая скорость приёма:</span>
+          <span className="font-bold text-primary-bright">{totalThroughput}</span>
+        </div>
+      ) : null}
     </div>
   )
 }

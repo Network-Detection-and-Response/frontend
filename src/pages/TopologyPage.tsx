@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NodeInspector } from '@/components/topology/NodeInspector'
 import { TopologyCanvas } from '@/components/topology/TopologyCanvas'
 import { TopologyKpiStrip } from '@/components/topology/TopologyKpiStrip'
-import { DataSourceBadge, LoadingBlock, Panel } from '@/components/ui'
+import { DataSourceBadge, EmptyState, LoadingBlock, Panel } from '@/components/ui'
 import { useAsyncResource } from '@/hooks/useAsyncResource'
+import { applyLayout } from '@/lib/topologyLayout'
+import { useRealtime } from '@/realtime/RealtimeContext'
 import { getTopology } from '@/services/topologyService'
 import type { LayoutMode } from '@/types/topology'
 
 export function TopologyPage() {
-  const { data, source, loading, error, reload } = useAsyncResource(getTopology)
+  const { refreshEpoch } = useRealtime()
+  const loader = useCallback(() => getTopology(), [])
+  const { data, source, loading, error, reload } = useAsyncResource(loader, {
+    refreshKey: refreshEpoch,
+  })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [layout, setLayout] = useState<LayoutMode>('hierarchical')
-  const [attackFocus, setAttackFocus] = useState(true)
+  const [attackFocus, setAttackFocus] = useState(false)
 
   useEffect(() => {
     if (!data) return
@@ -21,9 +27,14 @@ export function TopologyPage() {
     })
   }, [data])
 
+  const laidOutNodes = useMemo(() => {
+    if (!data) return []
+    return applyLayout(data.nodes, data.edges, layout)
+  }, [data, layout])
+
   const selectedNode = useMemo(
-    () => data?.nodes.find((node) => node.id === selectedId) ?? null,
-    [data, selectedId],
+    () => laidOutNodes.find((node) => node.id === selectedId) ?? null,
+    [laidOutNodes, selectedId],
   )
 
   const relatedIncidents = useMemo(() => {
@@ -42,6 +53,9 @@ export function TopologyPage() {
           Не удалось загрузить топологию
         </p>
         <p className="font-mono text-sm text-text-muted">{error ?? 'Нет данных'}</p>
+        <p className="font-mono text-[11px] text-text-faint">
+          При ошибке API мок-данные не подставляются автоматически.
+        </p>
         <button
           type="button"
           onClick={reload}
@@ -55,28 +69,42 @@ export function TopologyPage() {
 
   return (
     <div className="-m-8 flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
-      <div className="flex items-center justify-end border-b border-border-restrained bg-canvas-sub/40 px-6 py-2">
+      <div className="flex items-center justify-between border-b border-border-restrained bg-canvas-sub/40 px-6 py-2">
+        <p className="font-mono text-[10px] text-text-faint">
+          Расположение узлов рассчитано на Frontend (Backend не отдаёт position/layout)
+        </p>
         {source ? <DataSourceBadge source={source} /> : null}
       </div>
       <TopologyKpiStrip summary={data.summary} />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <TopologyCanvas
-          graphNodes={data.nodes}
-          graphEdges={data.edges}
-          selectedId={selectedId}
-          attackFocus={attackFocus}
-          layout={layout}
-          onSelect={setSelectedId}
-          onLayoutChange={setLayout}
-          onAttackFocusChange={setAttackFocus}
-        />
-        <NodeInspector
-          node={selectedNode}
-          relatedIncidents={relatedIncidents}
-          onClose={() => setSelectedId(null)}
-        />
-      </div>
+      {data.nodes.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <EmptyState
+            icon="hub"
+            title="Граф пуст"
+            description="GET /api/v1/topology вернул 0 nodes. После приёма flows узлы появятся автоматически."
+            className="min-h-[320px] w-full max-w-lg"
+          />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <TopologyCanvas
+            graphNodes={laidOutNodes}
+            graphEdges={data.edges}
+            selectedId={selectedId}
+            attackFocus={attackFocus}
+            layout={layout}
+            onSelect={setSelectedId}
+            onLayoutChange={setLayout}
+            onAttackFocusChange={setAttackFocus}
+          />
+          <NodeInspector
+            node={selectedNode}
+            relatedIncidents={relatedIncidents}
+            onClose={() => setSelectedId(null)}
+          />
+        </div>
+      )}
     </div>
   )
 }

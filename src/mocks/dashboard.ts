@@ -171,4 +171,10 @@ export const dashboardMock: DashboardMock = {
   ],
   sensorsOnlineLabel: '5/5 в сети',
   sensorsTotalThroughput: '53.2 Гбит/с',
+  unavailable: {
+    trafficSeries: false,
+    tcpFlags: false,
+    sensorFleet: false,
+    agentVerdict: false,
+  },
 }

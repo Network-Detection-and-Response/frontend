@@ -1,23 +1,17 @@
 import { NavLink } from 'react-router-dom'
+import { env } from '@/config/env'
+import { useRealtime } from '@/realtime/RealtimeContext'
 
 type NavItem = {
   to: string
   label: string
   icon: string
   end?: boolean
-  badge?: string
-  badgeTone?: 'rose' | 'violet'
 }
 
 const primaryNav: NavItem[] = [
   { to: '/dashboard', label: 'Обзор', icon: 'query_stats', end: true },
-  {
-    to: '/incidents',
-    label: 'Инциденты',
-    icon: 'shield_with_heart',
-    badge: '14',
-    badgeTone: 'rose',
-  },
+  { to: '/incidents', label: 'Инциденты', icon: 'shield_with_heart' },
   { to: '/topology', label: 'Топология сети', icon: 'hub' },
 ]
 
@@ -31,6 +25,11 @@ function navClassName({ isActive }: { isActive: boolean }) {
 }
 
 export function Sidebar() {
+  const { status } = useRealtime()
+  const modeLabel = env.useMocks ? 'Мок-данные' : 'Real API'
+  const engineLabel =
+    status === 'connected' ? 'LIVE' : env.useMocks ? 'MOCK' : 'REST'
+
   return (
     <aside className="fixed top-0 left-0 z-50 flex h-screen w-64 flex-col justify-between border-r border-border-restrained bg-canvas-sub/95 p-5 backdrop-blur-xl">
       <div className="space-y-6">
@@ -60,33 +59,19 @@ export function Sidebar() {
           {primaryNav.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={navClassName}>
               {({ isActive }) => (
-                <>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={[
-                        'material-symbols-outlined text-[19px]',
-                        isActive
-                          ? 'text-primary-bright'
-                          : 'text-text-faint group-hover:text-text-primary',
-                      ].join(' ')}
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="text-sm font-medium tracking-tight">{item.label}</span>
-                  </div>
-                  {item.badge ? (
-                    <span
-                      className={[
-                        'rounded px-2 py-0.5 font-mono text-[11px] font-semibold',
-                        item.badgeTone === 'rose'
-                          ? 'border border-accent-rose/30 bg-accent-rose/15 text-accent-rose'
-                          : 'border border-primary-violet/20 bg-primary-violet/10 text-primary-bright',
-                      ].join(' ')}
-                    >
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={[
+                      'material-symbols-outlined text-[19px]',
+                      isActive
+                        ? 'text-primary-bright'
+                        : 'text-text-faint group-hover:text-text-primary',
+                    ].join(' ')}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="text-sm font-medium tracking-tight">{item.label}</span>
+                </div>
               )}
             </NavLink>
           ))}
@@ -97,18 +82,25 @@ export function Sidebar() {
         <div className="space-y-2 rounded-xl border border-border-restrained/80 bg-surface-panel/70 p-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-bright" />
+              <span
+                className={[
+                  'h-1.5 w-1.5 rounded-full',
+                  status === 'connected'
+                    ? 'animate-pulse bg-primary-bright'
+                    : 'bg-text-faint',
+                ].join(' ')}
+              />
               <span className="font-mono text-[11px] tracking-wider text-text-primary uppercase">
                 Статус движка
               </span>
             </div>
             <span className="font-mono text-[11px] font-bold text-primary-bright uppercase">
-              UI
+              {engineLabel}
             </span>
           </div>
           <div className="flex items-center justify-between pt-1 font-mono text-[10px] text-text-faint">
             <span>Режим:</span>
-            <span className="text-text-primary">Каркас панели</span>
+            <span className="text-text-primary">{modeLabel}</span>
           </div>
         </div>
       </div>

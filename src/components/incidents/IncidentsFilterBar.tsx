@@ -119,7 +119,7 @@ export function IncidentsFilterBar({
         <button
           type="button"
           disabled
-          title="Массовый триаж будет доступен после API статусов"
+          title="Массовый триаж не реализован на Backend — только одиночный PATCH статуса"
           className="flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-border-restrained bg-canvas-sub px-3 py-1.5 font-mono text-[11px] text-text-faint opacity-70"
         >
           <span className="material-symbols-outlined text-[14px]">tune</span>
@@ -128,7 +128,7 @@ export function IncidentsFilterBar({
         <button
           type="button"
           disabled
-          title="Экспорт появится после backend API"
+          title="Экспорт CSV отсутствует на Backend — функция отключена"
           className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-primary-violet/70 px-3 py-1.5 font-mono text-[11px] font-semibold text-white opacity-80"
         >
           <span className="material-symbols-outlined text-[14px]">download</span>

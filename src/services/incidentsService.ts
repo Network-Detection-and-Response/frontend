@@ -1,32 +1,61 @@
+import { adaptIncident, adaptIncidentsPage } from '@/adapters/incidentsAdapter'
 import { env } from '@/config/env'
 import { incidentsSummary, mockIncidents } from '@/mocks/incidents'
 import { apiGet, apiPatch, mockDelay } from '@/services/http'
+import type { BackendIncident, BackendIncidentsPage } from '@/services/apiTypes'
 import type { DataResult } from '@/services/types'
 import type { Incident, IncidentStatus, IncidentsSummary } from '@/types/incident'
 
 export type IncidentsPageData = {
   incidents: Incident[]
   summary: IncidentsSummary
+  page: number
+  pageSize: number
+  total: number
 }
 
-/** Будущий контракт: GET /api/v1/incidents */
-export async function getIncidents(): Promise<DataResult<IncidentsPageData>> {
+export type IncidentsQuery = {
+  page?: number
+  pageSize?: number
+  severity?: string
+  status?: string
+}
+
+function buildQuery(params: IncidentsQuery): string {
+  const q = new URLSearchParams()
+  q.set('page', String(params.page ?? 1))
+  q.set('page_size', String(params.pageSize ?? 100))
+  if (params.severity && params.severity !== 'ALL') q.set('severity', params.severity)
+  if (params.status && params.status !== 'ALL') q.set('status', params.status)
+  return q.toString()
+}
+
+/** GET /api/v1/incidents — adapts snake_case DTO + pagination. */
+export async function getIncidents(
+  query: IncidentsQuery = {},
+): Promise<DataResult<IncidentsPageData>> {
   if (env.useMocks) {
     await mockDelay()
     return {
       data: {
         incidents: mockIncidents.map((item) => ({ ...item })),
         summary: incidentsSummary,
+        page: 1,
+        pageSize: mockIncidents.length,
+        total: mockIncidents.length,
       },
       source: 'mock',
     }
   }
 
-  const data = await apiGet<IncidentsPageData>('/api/v1/incidents')
-  return { data, source: 'api' }
+  const page = await apiGet<BackendIncidentsPage>(
+    `/api/v1/incidents?${buildQuery(query)}`,
+  )
+  const adapted = adaptIncidentsPage(page)
+  return { data: adapted, source: 'api' }
 }
 
-/** Будущий контракт: PATCH /api/v1/incidents/:id */
+/** PATCH /api/v1/incidents/:id — body `{ status }`. */
 export async function updateIncidentStatus(
   id: string,
   status: IncidentStatus,
@@ -40,8 +69,14 @@ export async function updateIncidentStatus(
     return { data: { ...found, status }, source: 'mock' }
   }
 
-  const data = await apiPatch<Incident>(`/api/v1/incidents/${encodeURIComponent(id)}`, {
-    status,
-  })
-  return { data, source: 'api' }
+  // Backend forbids setting OPEN via PATCH.
+  if (status === 'OPEN') {
+    throw new Error('Backend не принимает статус OPEN через PATCH')
+  }
+
+  const dto = await apiPatch<BackendIncident>(
+    `/api/v1/incidents/${encodeURIComponent(id)}`,
+    { status },
+  )
+  return { data: adaptIncident(dto), source: 'api' }
 }

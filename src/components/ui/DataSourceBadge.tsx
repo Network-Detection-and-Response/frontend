@@ -7,24 +7,30 @@ type DataSourceBadgeProps = {
 }
 
 export function DataSourceBadge({ source, className }: DataSourceBadgeProps) {
-  const mock = source === 'mock'
+  // «Мок-данные» only in mock mode; API mode shows a quiet live badge.
+  if (source === 'mock') {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full border border-border-restrained bg-surface-panel px-2.5 py-0.5 font-mono text-[10px] font-medium text-text-muted',
+          className,
+        )}
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-text-faint" />
+        Мок-данные
+      </span>
+    )
+  }
+
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium',
-        mock
-          ? 'border-border-restrained bg-surface-panel text-text-muted'
-          : 'border-primary-bright/30 bg-primary-violet/10 text-primary-bright',
+        'inline-flex items-center gap-1.5 rounded-full border border-primary-bright/30 bg-primary-violet/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-primary-bright',
         className,
       )}
     >
-      <span
-        className={cn(
-          'h-1.5 w-1.5 rounded-full',
-          mock ? 'bg-text-faint' : 'animate-pulse bg-primary-bright',
-        )}
-      />
-      {mock ? 'Мок-данные' : 'API'}
+      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-bright" />
+      API
     </span>
   )
 }

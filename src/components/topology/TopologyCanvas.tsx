@@ -18,7 +18,6 @@ import {
   TopologyNodeCard,
   type TopologyFlowNode,
 } from '@/components/topology/TopologyNodeCard'
-import { positionsForLayout } from '@/mocks/topology'
 import type {
   LayoutMode,
   TopologyEdgeInfo,
@@ -152,8 +151,8 @@ function TopologyFlowInner({
   onAttackFocusChange,
 }: TopologyCanvasProps) {
   const buildNodes = useCallback(
-    (mode: LayoutMode, selected: string | null, focus: boolean): TopologyFlowNode[] => {
-      const positions = positionsForLayout(mode)
+    (_mode: LayoutMode, selected: string | null, focus: boolean): TopologyFlowNode[] => {
+      // Positions come from page-level applyLayout (client-side only).
       return graphNodes.map((info) => {
         const relevant =
           info.isCompromised ||
@@ -162,7 +161,7 @@ function TopologyFlowInner({
         return {
           id: info.id,
           type: 'topology' as const,
-          position: positions[info.id] ?? info.position,
+          position: info.position,
           data: {
             info,
             selected: selected === info.id,

@@ -13,8 +13,8 @@ type IncidentInspectorProps = {
   onStatusChange: (id: string, status: IncidentStatus) => void
 }
 
-const nextStatuses: IncidentStatus[] = [
-  'OPEN',
+/** PATCH allows only these (Backend Cannot set OPEN). */
+const patchableStatuses: IncidentStatus[] = [
   'ACKNOWLEDGED',
   'RESOLVED',
   'FALSE_POSITIVE',
@@ -124,16 +124,29 @@ export function IncidentInspector({
           <span className="self-center font-mono text-[10px] text-text-faint uppercase">
             Статус:
           </span>
-          {nextStatuses.map((status) => (
+          <span
+            className={cn(
+              'rounded border px-2 py-1 font-mono text-[10px]',
+              incident.status === 'OPEN'
+                ? 'border-primary-violet bg-primary-violet/20 text-primary-bright'
+                : 'border-border-restrained bg-canvas text-text-faint',
+            )}
+            title="OPEN нельзя установить через PATCH"
+          >
+            OPEN
+          </span>
+          {patchableStatuses.map((status) => (
             <button
               key={status}
               type="button"
+              disabled={incident.status === status}
               onClick={() => onStatusChange(incident.id, status)}
               className={cn(
                 'rounded border px-2 py-1 font-mono text-[10px] transition-colors',
                 incident.status === status
                   ? 'border-primary-violet bg-primary-violet/20 text-primary-bright'
                   : 'border-border-restrained bg-canvas text-text-muted hover:border-primary-violet/40 hover:text-text-primary',
+                'disabled:cursor-not-allowed disabled:opacity-60',
               )}
             >
               {status}

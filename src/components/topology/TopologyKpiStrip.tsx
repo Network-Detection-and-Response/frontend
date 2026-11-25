@@ -11,16 +11,13 @@ export function TopologyKpiStrip({ summary }: TopologyKpiStripProps) {
         <div className="flex items-center justify-between rounded-xl border border-border-restrained bg-surface-panel/90 px-4 py-2.5 shadow-sm transition-all hover:border-border-violet-glow">
           <div>
             <div className="font-mono text-[10px] tracking-wider text-text-muted uppercase">
-              Активные узлы сети
+              Узлы (nodes)
             </div>
             <div className="font-display mt-0.5 text-xl font-bold tracking-tight text-text-primary">
               {summary.activeNodes.toLocaleString('ru-RU')}
             </div>
-            <div className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent-rose" />
-              <span>
-                {summary.endpoints} конечных · {summary.servers} серверов
-              </span>
+            <div className="mt-0.5 font-mono text-[10px] text-text-muted">
+              device_type=unknown учитывается как наблюдаемый endpoint
             </div>
           </div>
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-restrained bg-surface-elevated text-accent-rose">
@@ -31,32 +28,30 @@ export function TopologyKpiStrip({ summary }: TopologyKpiStripProps) {
         <div className="flex items-center justify-between rounded-xl border border-border-restrained bg-surface-panel/90 px-4 py-2.5 shadow-sm transition-all hover:border-border-violet-glow">
           <div>
             <div className="font-mono text-[10px] tracking-wider text-text-muted uppercase">
-              Активные соединения
+              Рёбра (edges)
             </div>
             <div className="font-display mt-0.5 text-xl font-bold tracking-tight text-text-primary">
               {summary.activeEdges.toLocaleString('ru-RU')}
             </div>
-            <div className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-primary-bright">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary-bright" />
-              <span>0% потерь · {summary.latency}</span>
+            <div className="mt-0.5 font-mono text-[10px] text-primary-bright">
+              Наблюдаемые связи по протоколам
             </div>
           </div>
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-restrained bg-surface-elevated text-primary-bright">
-            <span className="material-symbols-outlined text-[18px]">speed</span>
+            <span className="material-symbols-outlined text-[18px]">share</span>
           </div>
         </div>
 
         <div className="flex items-center justify-between rounded-xl border border-alert-crit/50 bg-surface-panel/90 px-4 py-2.5 shadow-[inset_0_0_18px_rgb(239_68_68/0.08)] transition-all hover:border-alert-crit/80">
           <div>
             <div className="flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-alert-crit uppercase">
-              <span className="h-1.5 w-1.5 animate-ping rounded-full bg-alert-crit" />
-              <span>Скомпрометированные хосты</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-alert-crit" />
+              <span>is_compromised</span>
             </div>
-            <div className="font-display mt-0.5 flex items-baseline gap-1.5 text-xl font-bold tracking-tight text-alert-crit">
-              <span>{String(summary.compromisedCount).padStart(2, '0')}</span>
-              <span className="font-mono text-xs font-normal text-text-muted">критических</span>
+            <div className="font-display mt-0.5 text-xl font-bold tracking-tight text-alert-crit">
+              {summary.compromisedCount}
             </div>
-            <div className="mt-0.5 font-mono text-[10px] text-alert-crit">
+            <div className="mt-0.5 font-mono text-[10px] text-text-muted">
               {summary.compromisedLabels}
             </div>
           </div>
@@ -68,14 +63,13 @@ export function TopologyKpiStrip({ summary }: TopologyKpiStripProps) {
         <div className="flex items-center justify-between rounded-xl border border-border-restrained bg-surface-panel/90 px-4 py-2.5 shadow-sm transition-all hover:border-primary-violet/40">
           <div>
             <div className="font-mono text-[10px] tracking-wider text-text-muted uppercase">
-              Сенсорная сеть
+              Sensor fleet / latency
             </div>
             <div className="font-display mt-0.5 text-xl font-bold tracking-tight text-text-primary">
               {summary.sensorsOnline}
             </div>
-            <div className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-primary-bright">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary-bright" />
-              <span>100% рабочий приём</span>
+            <div className="mt-0.5 font-mono text-[10px] text-text-muted">
+              Нет API парка сенсоров · latency {summary.latency}
             </div>
           </div>
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-restrained bg-surface-elevated text-primary-bright">

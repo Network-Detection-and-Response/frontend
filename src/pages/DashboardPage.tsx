@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { AgentVerdictPanel } from '@/components/dashboard/AgentVerdictPanel'
 import { IncidentsLedger } from '@/components/dashboard/IncidentsLedger'
 import { ProtocolBreakdown } from '@/components/dashboard/ProtocolBreakdown'
@@ -11,10 +12,15 @@ import {
   Panel,
 } from '@/components/ui'
 import { useAsyncResource } from '@/hooks/useAsyncResource'
+import { useRealtime } from '@/realtime/RealtimeContext'
 import { getDashboardOverview } from '@/services/dashboardService'
 
 export function DashboardPage() {
-  const { data, source, loading, error, reload } = useAsyncResource(getDashboardOverview)
+  const { refreshEpoch } = useRealtime()
+  const loader = useCallback(() => getDashboardOverview(), [])
+  const { data, source, loading, error, reload } = useAsyncResource(loader, {
+    refreshKey: refreshEpoch,
+  })
 
   if (loading) {
     return <LoadingBlock label="Загрузка обзора…" className="min-h-[420px]" />
@@ -27,6 +33,9 @@ export function DashboardPage() {
           Не удалось загрузить обзор
         </p>
         <p className="font-mono text-sm text-text-muted">{error ?? 'Нет данных'}</p>
+        <p className="font-mono text-[11px] text-text-faint">
+          При ошибке API мок-данные не подставляются автоматически.
+        </p>
         <button
           type="button"
           onClick={reload}
@@ -40,7 +49,10 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-2">
+        {data.period ? (
+          <span className="font-mono text-[11px] text-text-faint">period={data.period}</span>
+        ) : null}
         {source ? <DataSourceBadge source={source} /> : null}
       </div>
 

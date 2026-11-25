@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { IncidentInspector } from '@/components/incidents/IncidentInspector'
 import {
   IncidentsFilterBar,
@@ -8,13 +8,18 @@ import {
 } from '@/components/incidents/IncidentsFilterBar'
 import { IncidentsKpiStrip } from '@/components/incidents/IncidentsKpiStrip'
 import { IncidentsTable } from '@/components/incidents/IncidentsTable'
-import { DataSourceBadge, LoadingBlock, Panel } from '@/components/ui'
+import { DataSourceBadge, EmptyState, LoadingBlock, Panel } from '@/components/ui'
 import { useAsyncResource } from '@/hooks/useAsyncResource'
+import { useRealtime } from '@/realtime/RealtimeContext'
 import { getIncidents, updateIncidentStatus } from '@/services/incidentsService'
 import type { Incident, IncidentStatus } from '@/types/incident'
 
 export function IncidentsPage() {
-  const { data, source, loading, error, reload } = useAsyncResource(getIncidents)
+  const { refreshEpoch } = useRealtime()
+  const loader = useCallback(() => getIncidents({ page: 1, pageSize: 100 }), [])
+  const { data, source, loading, error, reload } = useAsyncResource(loader, {
+    refreshKey: refreshEpoch,
+  })
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [severity, setSeverity] = useState<SeverityFilter>('ALL')
@@ -22,11 +27,16 @@ export function IncidentsPage() {
   const [event, setEvent] = useState<EventFilter>('ALL')
   const [srcQuery, setSrcQuery] = useState('')
   const [macQuery, setMacQuery] = useState('')
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
 
   useEffect(() => {
     if (!data) return
     setIncidents(data.incidents)
-    setSelectedId((prev) => prev ?? data.incidents[0]?.id ?? null)
+    setSelectedId((prev) => {
+      if (prev && data.incidents.some((item) => item.id === prev)) return prev
+      return data.incidents[0]?.id ?? null
+    })
   }, [data])
 
   const filtered = useMemo(() => {
@@ -58,13 +68,18 @@ export function IncidentsPage() {
   const summary = data?.summary
 
   async function handleStatusChange(id: string, next: IncidentStatus) {
+    setStatusError(null)
+    setUpdating(true)
     try {
-      const result = await updateIncidentStatus(id, next)
-      setIncidents((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: result.data.status } : item)),
-      )
+      await updateIncidentStatus(id, next)
+      // Refresh from server after PATCH (do not trust only local mutate).
+      const refreshed = await getIncidents({ page: 1, pageSize: 100 })
+      setIncidents(refreshed.data.incidents)
+      reload()
     } catch (err) {
-      console.error(err)
+      setStatusError(err instanceof Error ? err.message : 'Не удалось обновить статус')
+    } finally {
+      setUpdating(false)
     }
   }
 
@@ -79,6 +94,9 @@ export function IncidentsPage() {
           Не удалось загрузить инциденты
         </p>
         <p className="font-mono text-sm text-text-muted">{error ?? 'Нет данных'}</p>
+        <p className="font-mono text-[11px] text-text-faint">
+          При ошибке API мок-данные не подставляются автоматически.
+        </p>
         <button
           type="button"
           onClick={reload}
@@ -112,20 +130,40 @@ export function IncidentsPage() {
         onMacQueryChange={setMacQuery}
       />
 
+      {statusError ? (
+        <Panel className="border-alert-crit/40 p-3 font-mono text-[11px] text-alert-crit">
+          {statusError}
+        </Panel>
+      ) : null}
+
       <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-7">
-          <IncidentsTable
-            incidents={filtered}
-            selectedId={selectedId}
-            totalLabel={summary.total}
-            onSelect={setSelectedId}
-          />
+          {incidents.length === 0 ? (
+            <EmptyState
+              icon="shield"
+              title="Инцидентов пока нет"
+              description="GET /api/v1/incidents вернул total=0. Это ожидаемо без ML. Демонстрационные записи не создаются."
+              className="min-h-[320px]"
+            />
+          ) : (
+            <IncidentsTable
+              incidents={filtered}
+              selectedId={selectedId}
+              totalLabel={summary.total}
+              source={source}
+              onSelect={setSelectedId}
+            />
+          )}
           <div className="flex items-center justify-between rounded-xl border border-border-restrained bg-surface-panel p-3.5 font-mono text-[11px] text-text-muted">
             <div className="flex items-center gap-2.5">
               <span className="material-symbols-outlined text-[17px] text-primary-violet">
                 grain
               </span>
-              <span>Векторный поток: L2–L7 метаданные сессий</span>
+              <span>
+                {updating
+                  ? 'Обновление статуса…'
+                  : 'Пагинация Backend: page/page_size · фильтры также на клиенте'}
+              </span>
             </div>
             {source ? <DataSourceBadge source={source} /> : null}
           </div>

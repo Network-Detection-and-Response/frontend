@@ -2,13 +2,25 @@ import { Link } from 'react-router-dom'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Panel } from '@/components/ui/Panel'
 import { RecommendationCallout } from '@/components/ui/RecommendationCallout'
+import { UnavailableBlock } from '@/components/ui/UnavailableBlock'
 import type { AgentHighlight } from '@/types/dashboard'
 
 type AgentVerdictPanelProps = {
-  agent: AgentHighlight
+  agent: AgentHighlight | null
 }
 
 export function AgentVerdictPanel({ agent }: AgentVerdictPanelProps) {
+  if (!agent) {
+    return (
+      <Panel className="p-6">
+        <UnavailableBlock
+          title="Вердикт агента недоступен"
+          description="Нет инцидентов HIGH/CRITICAL. При ML_ENABLED=false Decision Agent не создаёт демонстрационные инциденты."
+        />
+      </Panel>
+    )
+  }
+
   return (
     <Panel tone="accent" className="relative overflow-hidden p-6">
       <div className="pointer-events-none absolute top-0 right-0 h-full w-80 bg-linear-to-l from-primary-violet/10 via-accent-rose/5 to-transparent" />

@@ -65,9 +65,18 @@ export type AgentHighlight = {
   severityLabel: string
 }
 
-export type DashboardMock = {
+export type DashboardUnavailable = {
+  trafficSeries: boolean
+  tcpFlags: boolean
+  sensorFleet: boolean
+  agentVerdict: boolean
+}
+
+/** UI model for Dashboard — real API or mock demo mode. */
+export type DashboardOverview = {
+  period?: string
   kpis: KpiCardData[]
-  traffic: TrafficPoint[]
+  traffic: TrafficPoint[] | null
   trafficMeta: {
     inbound: string
     inboundPps: string
@@ -78,16 +87,20 @@ export type DashboardMock = {
     timeLabel: string
     peakLabel: string
     note: string
-  }
+  } | null
   protocols: ProtocolShare[]
-  tcpFlags: TcpFlagShare[]
+  tcpFlags: TcpFlagShare[] | null
   topologyNodes: TopologyPreviewNode[]
   topologyEdges: TopologyPreviewEdge[]
-  topologyAlert: { path: string; note: string }
-  agent: AgentHighlight
+  topologyAlert: { path: string; note: string } | null
+  agent: AgentHighlight | null
   incidents: Incident[]
   incidentTotals: { all: number; confirmed: number; falsePositive: number }
-  sensors: SensorProbe[]
-  sensorsOnlineLabel: string
-  sensorsTotalThroughput: string
+  sensors: SensorProbe[] | null
+  sensorsOnlineLabel?: string
+  sensorsTotalThroughput?: string
+  unavailable: DashboardUnavailable
 }
+
+/** @deprecated alias kept for mock typing compatibility */
+export type DashboardMock = DashboardOverview

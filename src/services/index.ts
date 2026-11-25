@@ -1,4 +1,5 @@
 export { getDashboardOverview } from '@/services/dashboardService'
 export { getIncidents, updateIncidentStatus } from '@/services/incidentsService'
 export { getTopology } from '@/services/topologyService'
+export { buildWsStreamUrl } from '@/services/wsUrl'
 export type { DataResult, DataSource } from '@/services/types'

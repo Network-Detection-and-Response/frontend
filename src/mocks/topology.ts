@@ -277,6 +277,7 @@ const forcePositions: Record<string, { x: number; y: number }> = {
   'ip:10.240.90.12': { x: 500, y: 500 },
 }
 
+/** Mock-only fixed positions. Real API uses lib/topologyLayout. */
 export function positionsForLayout(mode: LayoutMode): Record<string, { x: number; y: number }> {
   if (mode === 'radial') return radialPositions
   if (mode === 'force') return forcePositions
