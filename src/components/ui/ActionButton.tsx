@@ -23,11 +23,12 @@ export function ActionButton({
   className,
   disabled,
   title,
+  type = 'button',
   ...rest
 }: ActionButtonProps) {
   return (
     <button
-      type="button"
+      type={type}
       disabled={disabled}
       title={title}
       className={cn(

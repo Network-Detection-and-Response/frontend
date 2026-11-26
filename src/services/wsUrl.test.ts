@@ -11,4 +11,9 @@ describe('buildWsStreamUrl', () => {
       'wss://ndr.example:8443/ws/stream',
     )
   })
+
+  it('uses relative ws path for same-origin empty base without window', () => {
+    expect(buildWsStreamUrl('')).toBe('/ws/stream')
+  })
 })
+

@@ -1,4 +1,6 @@
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import { TelegramConnectButton } from '@/components/auth/TelegramConnectButton'
 import { env } from '@/config/env'
 import { useRealtime } from '@/realtime/RealtimeContext'
 
@@ -26,6 +28,7 @@ function navClassName({ isActive }: { isActive: boolean }) {
 
 export function Sidebar() {
   const { status } = useRealtime()
+  const { status: authStatus } = useAuth()
   const modeLabel = env.useMocks ? 'Мок-данные' : 'Real API'
   const engineLabel =
     status === 'connected' ? 'LIVE' : env.useMocks ? 'MOCK' : 'REST'
@@ -75,10 +78,30 @@ export function Sidebar() {
               )}
             </NavLink>
           ))}
+          {authStatus === 'authenticated' ? (
+            <NavLink to="/account" className={navClassName}>
+              {({ isActive }) => (
+                <div className="flex items-center gap-3">
+                  <span
+                    className={[
+                      'material-symbols-outlined text-[19px]',
+                      isActive
+                        ? 'text-primary-bright'
+                        : 'text-text-faint group-hover:text-text-primary',
+                    ].join(' ')}
+                  >
+                    person
+                  </span>
+                  <span className="text-sm font-medium tracking-tight">Аккаунт</span>
+                </div>
+              )}
+            </NavLink>
+          ) : null}
         </nav>
       </div>
 
       <div className="space-y-3 border-t border-border-restrained pt-4">
+        <TelegramConnectButton />
         <div className="space-y-2 rounded-xl border border-border-restrained/80 bg-surface-panel/70 p-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">

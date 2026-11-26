@@ -8,10 +8,13 @@ RUN npm ci
 COPY . .
 
 # Build-time Vite env (baked into the bundle).
-ARG VITE_API_BASE_URL=http://localhost:8080
+# Empty VITE_API_BASE_URL ⇒ same-origin requests; nginx proxies /api and /ws.
+ARG VITE_API_BASE_URL=
 ARG VITE_USE_MOCKS=false
+ARG VITE_TELEGRAM_BOT_URL=
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
-    VITE_USE_MOCKS=$VITE_USE_MOCKS
+    VITE_USE_MOCKS=$VITE_USE_MOCKS \
+    VITE_TELEGRAM_BOT_URL=$VITE_TELEGRAM_BOT_URL
 
 RUN npm run build
 

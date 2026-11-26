@@ -43,3 +43,15 @@ export function shortId(id: string, keep = 8): string {
   if (id.length <= keep + 4) return id
   return `${id.slice(0, keep)}…`
 }
+
+export function formatDateTime(iso: string): string {
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts)) return iso
+  return new Date(ts).toLocaleString(ru, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
