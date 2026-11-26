@@ -15,6 +15,19 @@ export type BackendProtocolStat = {
   packets: number
 }
 
+export type BackendTcpFlags = {
+  syn: number
+  ack: number
+  rst: number
+}
+
+export type BackendSensorActivity = {
+  sensor_id: string
+  last_batch_at: string
+  flows_last_5m: number
+  activity: 'active' | 'idle' | 'stale' | string
+}
+
 export type BackendStatsOverview = {
   period: string
   flows_total: number
@@ -23,6 +36,26 @@ export type BackendStatsOverview = {
   incidents_total: number
   incidents_by_severity: Record<string, number>
   protocols: BackendProtocolStat[]
+  /** Additive Phase 4 field — SUM(tcp_syn/ack/rst). */
+  tcp_flags?: BackendTcpFlags
+  /** Additive Phase 4 field — derived from network_flows.observed_at. */
+  sensors?: BackendSensorActivity[]
+}
+
+export type BackendTimeseriesPoint = {
+  t: string
+  flows: number
+  packets: number
+  bytes: number
+}
+
+export type BackendTimeseries = {
+  period: string
+  bucket: string
+  timezone: string
+  from: string
+  to: string
+  points: BackendTimeseriesPoint[]
 }
 
 export type BackendTopologyNode = {
@@ -71,6 +104,30 @@ export type BackendIncidentsPage = {
   page: number
   page_size: number
   total: number
+}
+
+/** Compact row from GET /api/v1/flows (Recent flows). */
+export type BackendFlowListItem = {
+  id: string
+  sensor_id: string
+  observed_at: string
+  src_ip: string
+  dst_ip: string
+  src_port: number
+  dst_port: number
+  protocol: string
+  total_packets: number
+  total_bytes: number
+}
+
+export type BackendFlowsPage = {
+  items: BackendFlowListItem[]
+  total: number
+  pagination: {
+    total: number
+    limit: number
+    offset: number
+  }
 }
 
 export type WsEventType = 'FLOW_STATS' | 'INCIDENT_ALERT' | 'TOPOLOGY_UPDATED'

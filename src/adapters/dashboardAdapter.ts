@@ -1,15 +1,24 @@
 import { adaptIncident, summarizeIncidents } from '@/adapters/incidentsAdapter'
 import { adaptTopologyPreview } from '@/adapters/topologyAdapter'
-import { formatBytes, formatCompact, formatCount } from '@/lib/format'
+import { formatBytes, formatCompact, formatCount, relativeTimeFromIso } from '@/lib/format'
 import type {
+  BackendFlowListItem,
   BackendIncident,
+  BackendSensorActivity,
   BackendStatsOverview,
+  BackendTcpFlags,
+  BackendTimeseries,
   BackendTopology,
 } from '@/services/apiTypes'
 import type {
   DashboardOverview,
   KpiCardData,
   ProtocolShare,
+  RecentFlowRow,
+  SensorActivity,
+  SensorProbe,
+  TcpFlagShare,
+  TrafficPoint,
 } from '@/types/dashboard'
 
 const protocolColors = ['bg-primary-violet', 'bg-accent-rose', 'bg-primary-bright/60', 'bg-text-muted']
@@ -25,14 +34,87 @@ export function adaptProtocols(overview: BackendStatsOverview): ProtocolShare[] 
   }))
 }
 
+export function adaptTcpFlags(flags?: BackendTcpFlags | null): TcpFlagShare[] | null {
+  if (!flags) return null
+  const syn = Number(flags.syn ?? 0)
+  const ack = Number(flags.ack ?? 0)
+  const rst = Number(flags.rst ?? 0)
+  const total = syn + ack + rst
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 1000) / 10 : 0)
+  return [
+    { name: 'SYN', count: syn, percent: pct(syn), tone: 'critical' },
+    { name: 'ACK', count: ack, percent: pct(ack), tone: 'default' },
+    { name: 'RST', count: rst, percent: pct(rst), tone: 'rose' },
+  ]
+}
+
+function normalizeActivity(raw: string): SensorActivity {
+  if (raw === 'active' || raw === 'idle' || raw === 'stale') return raw
+  return 'stale'
+}
+
+const activityLabel: Record<SensorActivity, string> = {
+  active: 'active ≤2м',
+  idle: 'idle ≤15м',
+  stale: 'stale >15м',
+}
+
+export function adaptSensors(sensors?: BackendSensorActivity[] | null): SensorProbe[] | null {
+  if (!sensors || sensors.length === 0) return null
+  return sensors.map((s) => {
+    const activity = normalizeActivity(String(s.activity ?? 'stale'))
+    const flowsLast5m = Number(s.flows_last_5m ?? 0)
+    return {
+      id: s.sensor_id,
+      name: s.sensor_id,
+      detail: `Последний батч: ${relativeTimeFromIso(s.last_batch_at)}`,
+      throughput: `${formatCount(flowsLast5m)} flows / 5м`,
+      meta: activityLabel[activity],
+      activity,
+      lastBatchAt: s.last_batch_at,
+      flowsLast5m,
+      stressed: activity === 'stale',
+    }
+  })
+}
+
+const mskTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Moscow',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** Display bucket labels in MSK; backend timestamps stay UTC. */
+export function adaptTimeseries(ts?: BackendTimeseries | null): TrafficPoint[] | null {
+  if (!ts?.points?.length) return null
+  return ts.points.map((p) => {
+    const iso = p.t
+    const d = new Date(iso)
+    const time = Number.isNaN(d.getTime()) ? iso : mskTimeFormatter.format(d)
+    return {
+      time,
+      flows: Number(p.flows ?? 0),
+      packets: Number(p.packets ?? 0),
+      bytes: Number(p.bytes ?? 0),
+    }
+  })
+}
+
 export function adaptDashboardKpis(
   overview: BackendStatsOverview,
   nodeCount: number,
+  sensors: SensorProbe[] | null,
 ): KpiCardData[] {
   const bySev = overview.incidents_by_severity ?? {}
   const critical = Number(bySev.CRITICAL ?? 0)
   const high = Number(bySev.HIGH ?? 0)
   const openThreats = critical + high
+  const activeSensors = sensors?.filter((s) => s.activity === 'active').length ?? 0
+  const sensorHint =
+    sensors == null
+      ? 'Нет сенсоров в окне 24h'
+      : `active ${activeSensors} · всего ${sensors.length} (не «online»)`
 
   return [
     {
@@ -51,7 +133,7 @@ export function adaptDashboardKpis(
       value: formatCount(nodeCount),
       hint: 'Наблюдаемые endpoints из flows',
       footerLeft: 'Источник: /topology',
-      footerRight: 'Без sensor fleet',
+      footerRight: sensorHint,
     },
     {
       id: 'threats',
@@ -62,7 +144,7 @@ export function adaptDashboardKpis(
       tone: openThreats > 0 ? 'critical' : 'default',
       hint:
         overview.incidents_total === 0
-          ? 'ML отключён — инциденты появятся после детекции'
+          ? 'ML отключён — демонстрационные инциденты не создаются'
           : `CRITICAL: ${critical} · HIGH: ${high}`,
       footerLeft: `LOW: ${Number(bySev.LOW ?? 0)}`,
       footerRight: `MEDIUM: ${Number(bySev.MEDIUM ?? 0)}`,
@@ -72,11 +154,28 @@ export function adaptDashboardKpis(
       label: 'Трафик (байты)',
       icon: 'speed',
       value: formatBytes(overview.bytes_total),
-      hint: 'Сумма total_bytes за период',
+      hint: 'Сумма total_bytes за период (не pps)',
       footerLeft: `Flows: ${formatCount(overview.flows_total)}`,
       footerRight: `Packets: ${formatCount(overview.packets_total)}`,
     },
   ]
+}
+
+export function adaptRecentFlows(items: BackendFlowListItem[] | null | undefined): RecentFlowRow[] {
+  if (!items) return []
+  return items.map((item) => ({
+    id: item.id,
+    observedAt: item.observed_at,
+    observedAtLabel: relativeTimeFromIso(item.observed_at),
+    srcIp: item.src_ip,
+    dstIp: item.dst_ip,
+    srcPort: item.src_port,
+    dstPort: item.dst_port,
+    protocol: item.protocol || 'UNKNOWN',
+    packets: item.total_packets,
+    bytes: item.total_bytes,
+    bytesLabel: formatBytes(item.total_bytes),
+  }))
 }
 
 export function adaptDashboardOverview(input: {
@@ -84,6 +183,10 @@ export function adaptDashboardOverview(input: {
   topology: BackendTopology
   incidents: BackendIncident[]
   incidentsTotal: number
+  timeseries?: BackendTimeseries | null
+  recentFlows?: BackendFlowListItem[] | null
+  recentFlowsTotal?: number
+  recentFlowsAvailable?: boolean
 }): DashboardOverview {
   const preview = adaptTopologyPreview(input.topology)
   const uiIncidents = input.incidents.map((item) => adaptIncident(item))
@@ -91,21 +194,35 @@ export function adaptDashboardOverview(input: {
   const agentIncident = uiIncidents.find(
     (i) => i.severity === 'CRITICAL' || i.severity === 'HIGH',
   )
+  const tcpFlags = adaptTcpFlags(input.stats.tcp_flags)
+  const sensors = adaptSensors(input.stats.sensors)
+  const traffic = adaptTimeseries(input.timeseries ?? null)
+  const recentFlows = adaptRecentFlows(input.recentFlows)
+  // Explicit opt-in: callers must set recentFlowsAvailable after a successful GET /flows.
+  const recentFlowsAvailable = input.recentFlowsAvailable === true
+  const trafficFlows = traffic?.reduce((s, p) => s + p.flows, 0) ?? 0
+  const trafficPackets = traffic?.reduce((s, p) => s + p.packets, 0) ?? 0
+  const trafficBytes = traffic?.reduce((s, p) => s + p.bytes, 0) ?? 0
+
+  const active = sensors?.filter((s) => s.activity === 'active').length ?? 0
+  const idle = sensors?.filter((s) => s.activity === 'idle').length ?? 0
+  const stale = sensors?.filter((s) => s.activity === 'stale').length ?? 0
 
   return {
     period: input.stats.period,
-    kpis: adaptDashboardKpis(input.stats, input.topology.nodes.length),
+    kpis: adaptDashboardKpis(input.stats, input.topology.nodes.length, sensors),
     protocols: adaptProtocols(input.stats),
-    // Backend does not expose time-series PPS — do not invent points.
-    traffic: null,
+    traffic,
     trafficMeta: {
-      inbound: formatBytes(input.stats.bytes_total),
-      inboundPps: 'н/д (нет ряда)',
-      outbound: 'н/д',
-      outboundPps: 'н/д',
+      inbound: formatBytes(traffic ? trafficBytes : input.stats.bytes_total),
+      inboundPps: traffic
+        ? `${formatCount(trafficFlows)} flows / 1h`
+        : 'н/д (нет timeseries)',
+      outbound: traffic ? `${formatCount(trafficPackets)} pkt / 1h` : 'н/д',
+      outboundPps: 'pps недоступен',
     },
     anomaly: null,
-    tcpFlags: null,
+    tcpFlags,
     topologyNodes: preview.nodes,
     topologyEdges: preview.edges,
     topologyAlert: preview.alert,
@@ -125,14 +242,23 @@ export function adaptDashboardOverview(input: {
       confirmed: Math.max(0, input.incidentsTotal - falsePositive),
       falsePositive,
     },
-    sensors: null,
-    sensorsOnlineLabel: undefined,
-    sensorsTotalThroughput: undefined,
+    recentFlows,
+    recentFlowsTotal: input.recentFlowsTotal ?? recentFlows.length,
+    sensors,
+    sensorsOnlineLabel:
+      sensors == null
+        ? undefined
+        : `${active} active · ${idle} idle · ${stale} stale`,
+    sensorsTotalThroughput:
+      sensors == null
+        ? undefined
+        : `${formatCount(sensors.reduce((s, x) => s + x.flowsLast5m, 0))} flows / 5м`,
     unavailable: {
-      trafficSeries: true,
-      tcpFlags: true,
-      sensorFleet: true,
+      trafficSeries: traffic == null,
+      tcpFlags: tcpFlags == null,
+      sensorFleet: sensors == null,
       agentVerdict: agentIncident == null,
+      recentFlows: !recentFlowsAvailable,
     },
   }
 }

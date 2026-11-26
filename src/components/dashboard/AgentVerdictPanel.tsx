@@ -15,7 +15,7 @@ export function AgentVerdictPanel({ agent }: AgentVerdictPanelProps) {
       <Panel className="p-6">
         <UnavailableBlock
           title="Вердикт агента недоступен"
-          description="Нет инцидентов HIGH/CRITICAL. При ML_ENABLED=false Decision Agent не создаёт демонстрационные инциденты."
+          description="Нет инцидентов HIGH/CRITICAL. ML отключён — attack probability и демо-вердикты не показываются."
         />
       </Panel>
     )

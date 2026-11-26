@@ -14,38 +14,55 @@ import { useRealtime } from '@/realtime/RealtimeContext'
 import { getIncidents, updateIncidentStatus } from '@/services/incidentsService'
 import type { Incident, IncidentStatus } from '@/types/incident'
 
+const PAGE_SIZE = 20
+
 export function IncidentsPage() {
   const { refreshEpoch } = useRealtime()
-  const loader = useCallback(() => getIncidents({ page: 1, pageSize: 100 }), [])
-  const { data, source, loading, error, reload } = useAsyncResource(loader, {
-    refreshKey: refreshEpoch,
-  })
-  const [incidents, setIncidents] = useState<Incident[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
   const [severity, setSeverity] = useState<SeverityFilter>('ALL')
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [event, setEvent] = useState<EventFilter>('ALL')
   const [srcQuery, setSrcQuery] = useState('')
   const [macQuery, setMacQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
+  const [localIncidents, setLocalIncidents] = useState<Incident[] | null>(null)
+
+  const loader = useCallback(
+    () =>
+      getIncidents({
+        page,
+        pageSize: PAGE_SIZE,
+        severity,
+        status,
+      }),
+    [page, severity, status],
+  )
+  const { data, source, loading, error, reload } = useAsyncResource(loader, {
+    refreshKey: refreshEpoch,
+  })
 
   useEffect(() => {
     if (!data) return
-    setIncidents(data.incidents)
+    setLocalIncidents(data.incidents)
     setSelectedId((prev) => {
       if (prev && data.incidents.some((item) => item.id === prev)) return prev
       return data.incidents[0]?.id ?? null
     })
   }, [data])
 
+  useEffect(() => {
+    setPage(1)
+  }, [severity, status])
+
+  const incidents = localIncidents ?? data?.incidents ?? []
+
   const filtered = useMemo(() => {
     const src = srcQuery.trim().toLowerCase()
     const mac = macQuery.trim().toLowerCase()
 
     return incidents.filter((item) => {
-      if (severity !== 'ALL' && item.severity !== severity) return false
-      if (status !== 'ALL' && item.status !== status) return false
       if (event === 'FALSE_POSITIVE' && item.status !== 'FALSE_POSITIVE') return false
       if (event === 'CONFIRMED' && item.status === 'FALSE_POSITIVE') return false
 
@@ -62,19 +79,24 @@ export function IncidentsPage() {
 
       return true
     })
-  }, [event, incidents, macQuery, severity, srcQuery, status])
+  }, [event, incidents, macQuery, srcQuery])
 
   const selected = incidents.find((item) => item.id === selectedId) ?? null
   const summary = data?.summary
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
 
   async function handleStatusChange(id: string, next: IncidentStatus) {
     setStatusError(null)
     setUpdating(true)
     try {
       await updateIncidentStatus(id, next)
-      // Refresh from server after PATCH (do not trust only local mutate).
-      const refreshed = await getIncidents({ page: 1, pageSize: 100 })
-      setIncidents(refreshed.data.incidents)
+      const refreshed = await getIncidents({
+        page,
+        pageSize: PAGE_SIZE,
+        severity,
+        status,
+      })
+      setLocalIncidents(refreshed.data.incidents)
       reload()
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Не удалось обновить статус')
@@ -83,7 +105,7 @@ export function IncidentsPage() {
     }
   }
 
-  if (loading) {
+  if (loading && !data) {
     return <LoadingBlock label="Загрузка инцидентов…" className="min-h-[420px]" />
   }
 
@@ -138,23 +160,30 @@ export function IncidentsPage() {
 
       <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-7">
-          {incidents.length === 0 ? (
+          {data.total === 0 ? (
             <EmptyState
               icon="shield"
               title="Инцидентов пока нет"
               description="GET /api/v1/incidents вернул total=0. Это ожидаемо без ML. Демонстрационные записи не создаются."
               className="min-h-[320px]"
             />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon="filter_alt"
+              title="Нет записей по фильтру"
+              description="Серверная пагинация/severity/status вернули страницу, но клиентские фильтры (event/IP/MAC) скрыли все строки."
+              className="min-h-[240px]"
+            />
           ) : (
             <IncidentsTable
               incidents={filtered}
               selectedId={selectedId}
-              totalLabel={summary.total}
+              totalLabel={data.total}
               source={source}
               onSelect={setSelectedId}
             />
           )}
-          <div className="flex items-center justify-between rounded-xl border border-border-restrained bg-surface-panel p-3.5 font-mono text-[11px] text-text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-restrained bg-surface-panel p-3.5 font-mono text-[11px] text-text-muted">
             <div className="flex items-center gap-2.5">
               <span className="material-symbols-outlined text-[17px] text-primary-violet">
                 grain
@@ -162,10 +191,28 @@ export function IncidentsPage() {
               <span>
                 {updating
                   ? 'Обновление статуса…'
-                  : 'Пагинация Backend: page/page_size · фильтры также на клиенте'}
+                  : `Backend page ${data.page}/${totalPages} · page_size=${PAGE_SIZE} · total=${data.total}`}
               </span>
             </div>
-            {source ? <DataSourceBadge source={source} /> : null}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="rounded border border-border-restrained px-2 py-1 text-text-primary disabled:opacity-40"
+              >
+                Назад
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage((p) => p + 1)}
+                className="rounded border border-border-restrained px-2 py-1 text-text-primary disabled:opacity-40"
+              >
+                Далее
+              </button>
+              {source ? <DataSourceBadge source={source} /> : null}
+            </div>
           </div>
         </div>
 

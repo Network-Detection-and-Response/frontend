@@ -9,6 +9,7 @@ import {
 } from 'recharts'
 import { SectionEyebrow } from '@/components/ui/SectionEyebrow'
 import { UnavailableBlock } from '@/components/ui/UnavailableBlock'
+import { formatBytes, formatCount } from '@/lib/format'
 import type { DashboardOverview } from '@/types/dashboard'
 
 type TrafficChartProps = {
@@ -24,12 +25,12 @@ export function TrafficChart({ data, anomaly, meta }: TrafficChartProps) {
         <div>
           <SectionEyebrow pulse>Сетевая аналитика трафика</SectionEyebrow>
           <h3 className="font-display text-lg font-bold tracking-tight text-text-primary">
-            Объём и пакеты за период
+            Flows и пакеты за 60 минут
           </h3>
           <p className="font-sans text-xs text-text-muted">
             {data
-              ? 'Временной ряд PPS (демонстрационный режим)'
-              : 'Временной ряд PPS на Backend отсутствует — показаны агрегаты overview'}
+              ? 'GET /api/v1/stats/timeseries?period=1h · MSK · bucket=1m'
+              : 'Временной ряд недоступен — pps не подставляется'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
@@ -40,7 +41,7 @@ export function TrafficChart({ data, anomaly, meta }: TrafficChartProps) {
             <span className="text-text-muted">{meta.inboundPps}</span>
           </div>
           <div className="rounded-lg border border-border-restrained bg-canvas px-3 py-1.5">
-            <span className="text-text-faint">Исходящий ряд: </span>
+            <span className="text-text-faint">Пакеты: </span>
             <span className="font-bold text-accent-rose">{meta.outbound}</span>
             <span className="mx-1 text-text-faint">|</span>
             <span className="text-text-muted">{meta.outboundPps}</span>
@@ -52,18 +53,18 @@ export function TrafficChart({ data, anomaly, meta }: TrafficChartProps) {
         <UnavailableBlock
           className="my-3 min-h-[256px]"
           title="Временной ряд недоступен"
-          description="GET /api/v1/stats/overview отдаёт только агрегаты за период. Случайные PPS-точки не подставляются."
+          description="Ожидается GET /api/v1/stats/timeseries?period=1h. Случайные PPS-точки не подставляются."
         />
       ) : (
         <div className="relative my-3 h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
               <defs>
-                <linearGradient id="inboundFill" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="flowsFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.45} />
                   <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0} />
                 </linearGradient>
-                <linearGradient id="outboundFill" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="packetsFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#EC4899" stopOpacity={0.35} />
                   <stop offset="100%" stopColor="#EC4899" stopOpacity={0} />
                 </linearGradient>
@@ -74,13 +75,22 @@ export function TrafficChart({ data, anomaly, meta }: TrafficChartProps) {
                 tick={{ fill: '#6E6479', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                 axisLine={false}
                 tickLine={false}
+                interval={9}
               />
               <YAxis
+                yAxisId="left"
                 tick={{ fill: '#6E6479', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                 axisLine={false}
                 tickLine={false}
-                unit="M"
-                width={36}
+                width={40}
+              />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                tick={{ fill: '#6E6479', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                axisLine={false}
+                tickLine={false}
+                width={44}
               />
               <Tooltip
                 contentStyle={{
@@ -91,21 +101,29 @@ export function TrafficChart({ data, anomaly, meta }: TrafficChartProps) {
                   fontSize: 11,
                   color: '#F8F5FC',
                 }}
+                formatter={(value, name) => {
+                  const n = typeof value === 'number' ? value : Number(value)
+                  if (name === 'bytes') return [formatBytes(n), 'Bytes']
+                  if (name === 'packets') return [formatCount(n), 'Packets']
+                  return [formatCount(n), 'Flows']
+                }}
               />
               <Area
+                yAxisId="left"
                 type="monotone"
-                dataKey="inboundPps"
-                name="Входящий PPS"
+                dataKey="flows"
+                name="flows"
                 stroke="#A78BFA"
-                fill="url(#inboundFill)"
+                fill="url(#flowsFill)"
                 strokeWidth={2.5}
               />
               <Area
+                yAxisId="right"
                 type="monotone"
-                dataKey="outboundPps"
-                name="Исходящий PPS"
+                dataKey="packets"
+                name="packets"
                 stroke="#EC4899"
-                fill="url(#outboundFill)"
+                fill="url(#packetsFill)"
                 strokeWidth={1.8}
               />
             </AreaChart>

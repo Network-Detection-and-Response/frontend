@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { AgentVerdictPanel } from '@/components/dashboard/AgentVerdictPanel'
 import { IncidentsLedger } from '@/components/dashboard/IncidentsLedger'
 import { ProtocolBreakdown } from '@/components/dashboard/ProtocolBreakdown'
+import { RecentFlowsTable } from '@/components/dashboard/RecentFlowsTable'
 import { SensorFleet } from '@/components/dashboard/SensorFleet'
 import { TopologyPreview } from '@/components/dashboard/TopologyPreview'
 import { TrafficChart } from '@/components/dashboard/TrafficChart'
@@ -10,6 +11,7 @@ import {
   KpiCard,
   LoadingBlock,
   Panel,
+  UnavailableBlock,
 } from '@/components/ui'
 import { useAsyncResource } from '@/hooks/useAsyncResource'
 import { useRealtime } from '@/realtime/RealtimeContext'
@@ -22,7 +24,7 @@ export function DashboardPage() {
     refreshKey: refreshEpoch,
   })
 
-  if (loading) {
+  if (loading && !data) {
     return <LoadingBlock label="Загрузка обзора…" className="min-h-[420px]" />
   }
 
@@ -81,6 +83,16 @@ export function DashboardPage() {
       <section className="grid grid-cols-1 gap-6 pb-2 lg:grid-cols-12">
         <Panel className="overflow-hidden lg:col-span-8">
           <IncidentsLedger incidents={data.incidents} totals={data.incidentTotals} />
+          {data.unavailable.recentFlows ? (
+            <div className="border-t border-border-restrained px-6 py-4">
+              <UnavailableBlock
+                title="Recent flows недоступны"
+                description="GET /api/v1/flows не ответил. Проверьте Backend и пересоберите стенд после Phase 6."
+              />
+            </div>
+          ) : (
+            <RecentFlowsTable flows={data.recentFlows} total={data.recentFlowsTotal} />
+          )}
         </Panel>
         <Panel className="lg:col-span-4">
           <SensorFleet

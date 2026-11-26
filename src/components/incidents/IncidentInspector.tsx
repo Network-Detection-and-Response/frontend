@@ -114,7 +114,7 @@ export function IncidentInspector({
             tone="secondary"
             icon="fingerprint"
             disabled
-            title="PCAP появится после интеграции сенсора"
+            title="PCAP не предоставляется API — только на Sensor"
           >
             Снять PCAP
           </ActionButton>

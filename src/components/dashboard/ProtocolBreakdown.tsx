@@ -1,4 +1,5 @@
 import { UnavailableBlock } from '@/components/ui/UnavailableBlock'
+import { formatCompact } from '@/lib/format'
 import type { ProtocolShare, TcpFlagShare } from '@/types/dashboard'
 
 type ProtocolBreakdownProps = {
@@ -60,24 +61,25 @@ export function ProtocolBreakdown({ protocols, tcpFlags }: ProtocolBreakdownProp
       <div>
         <div className="mb-1.5 flex items-center justify-between font-mono text-xs">
           <span className="text-[10px] tracking-wider text-text-faint uppercase">
-            Телеметрия TCP-флагов
+            TCP flags (SUM syn/ack/rst)
           </span>
           <span className="text-[11px] text-text-muted">
-            {tcpFlags ? 'доступно' : 'н/д на Backend'}
+            {tcpFlags ? 'stats/overview' : 'н/д'}
           </span>
         </div>
         {tcpFlags == null ? (
           <UnavailableBlock
             className="min-h-[72px] p-3"
             title="TCP-флаги недоступны"
-            description="Stats overview не содержит SYN/ACK/RST/FIN — блок скрыт от фиктивных значений."
+            description="Поле tcp_flags отсутствует в ответе overview."
           />
         ) : (
-          <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-[10px]">
+          <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[10px]">
             {tcpFlags.map((flag) => (
-              <div key={flag.name} className="rounded border border-border-restrained bg-canvas p-1">
+              <div key={flag.name} className="rounded border border-border-restrained bg-canvas p-1.5">
                 <div className="text-text-faint">{flag.name}</div>
-                <div className={flagToneClass[flag.tone]}>{flag.percent}%</div>
+                <div className={flagToneClass[flag.tone]}>{formatCompact(flag.count)}</div>
+                <div className="text-text-faint">{flag.percent}%</div>
               </div>
             ))}
           </div>

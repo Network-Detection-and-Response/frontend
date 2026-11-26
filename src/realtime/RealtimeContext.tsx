@@ -18,7 +18,7 @@ import {
 type RealtimeContextValue = {
   status: WsConnectionStatus
   lastEvent: WsEnvelope | null
-  /** Increments on data events that should refresh REST views. */
+  /** Debounced/coalesced refresh token for REST views. */
   refreshEpoch: number
   enabled: boolean
 }
@@ -30,11 +30,9 @@ const RealtimeContext = createContext<RealtimeContextValue>({
   enabled: false,
 })
 
-const REFRESH_TYPES: WsEventType[] = [
-  'FLOW_STATS',
-  'TOPOLOGY_UPDATED',
-  'INCIDENT_ALERT',
-]
+const TELEMETRY_TYPES: WsEventType[] = ['FLOW_STATS', 'TOPOLOGY_UPDATED']
+const CRITICAL_TYPES: WsEventType[] = ['INCIDENT_ALERT']
+const TELEMETRY_DEBOUNCE_MS = 900
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const enabled = !env.useMocks
@@ -44,13 +42,47 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [lastEvent, setLastEvent] = useState<WsEnvelope | null>(null)
   const [refreshEpoch, setRefreshEpoch] = useState(0)
   const clientRef = useRef<NdrWebSocketClient | null>(null)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const telemetryPendingRef = useRef(false)
 
-  const onEvent = useCallback((event: WsEnvelope) => {
-    setLastEvent(event)
-    if (REFRESH_TYPES.includes(event.type)) {
-      setRefreshEpoch((n) => n + 1)
-    }
+  const bumpRefresh = useCallback(() => {
+    setRefreshEpoch((n) => n + 1)
   }, [])
+
+  const flushTelemetry = useCallback(() => {
+    debounceTimerRef.current = null
+    if (!telemetryPendingRef.current) return
+    telemetryPendingRef.current = false
+    bumpRefresh()
+  }, [bumpRefresh])
+
+  const scheduleTelemetryRefresh = useCallback(() => {
+    telemetryPendingRef.current = true
+    if (debounceTimerRef.current != null) return
+    debounceTimerRef.current = setTimeout(flushTelemetry, TELEMETRY_DEBOUNCE_MS)
+  }, [flushTelemetry])
+
+  const onEvent = useCallback(
+    (event: WsEnvelope) => {
+      setLastEvent(event)
+
+      if (CRITICAL_TYPES.includes(event.type)) {
+        // Incidents must not wait behind telemetry debounce.
+        if (debounceTimerRef.current != null) {
+          clearTimeout(debounceTimerRef.current)
+          debounceTimerRef.current = null
+        }
+        telemetryPendingRef.current = false
+        bumpRefresh()
+        return
+      }
+
+      if (TELEMETRY_TYPES.includes(event.type)) {
+        scheduleTelemetryRefresh()
+      }
+    },
+    [bumpRefresh, scheduleTelemetryRefresh],
+  )
 
   useEffect(() => {
     if (!enabled) {
@@ -72,6 +104,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     client.connect()
 
     return () => {
+      if (debounceTimerRef.current != null) {
+        clearTimeout(debounceTimerRef.current)
+        debounceTimerRef.current = null
+      }
+      telemetryPendingRef.current = false
       client.disconnect()
       if (clientRef.current === client) clientRef.current = null
     }

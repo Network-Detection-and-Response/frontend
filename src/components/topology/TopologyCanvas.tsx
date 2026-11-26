@@ -12,6 +12,7 @@ import {
   useReactFlow,
   type Edge,
   type NodeMouseHandler,
+  type OnNodeDrag,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
@@ -42,21 +43,35 @@ type TopologyCanvasProps = {
   selectedId: string | null
   attackFocus: boolean
   layout: LayoutMode
+  hideMcastBcast?: boolean
   onSelect: (id: string | null) => void
   onLayoutChange: (mode: LayoutMode) => void
   onAttackFocusChange: (value: boolean) => void
+  onHideMcastBcastChange?: (value: boolean) => void
+  /** Persist drag results into page-level position map (by Backend node id). */
+  onPositionsChange?: (
+    updates: Array<{ id: string; position: { x: number; y: number } }>,
+  ) => void
+  /** Manual Reset layout — re-run algorithm, keep REST/WS updates intact. */
+  onResetLayout?: () => void
 }
 
 function FlowToolbar({
   layout,
   attackFocus,
+  hideMcastBcast,
   onLayoutChange,
   onAttackFocusChange,
+  onHideMcastBcastChange,
+  onResetLayout,
 }: {
   layout: LayoutMode
   attackFocus: boolean
+  hideMcastBcast: boolean
   onLayoutChange: (mode: LayoutMode) => void
   onAttackFocusChange: (value: boolean) => void
+  onHideMcastBcastChange?: (value: boolean) => void
+  onResetLayout?: () => void
 }) {
   const { zoomIn, zoomOut, fitView, setViewport } = useReactFlow()
 
@@ -89,9 +104,12 @@ function FlowToolbar({
         </button>
         <button
           type="button"
-          onClick={() => setViewport({ x: 0, y: 0, zoom: 1 })}
+          onClick={() => {
+            onResetLayout?.()
+            setViewport({ x: 0, y: 0, zoom: 1 })
+          }}
           className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
-          title="Сбросить масштаб"
+          title="Сбросить раскладку и масштаб"
         >
           <span className="material-symbols-outlined text-[17px]">restart_alt</span>
         </button>
@@ -115,13 +133,14 @@ function FlowToolbar({
                 ? 'border border-border-violet-glow bg-surface-elevated font-medium text-primary-bright shadow-sm'
                 : 'text-text-faint hover:text-text-primary',
             ].join(' ')}
+            title="Применить алгоритм раскладки (сбрасывает ручные позиции)"
           >
             {label}
           </button>
         ))}
       </div>
 
-      <div className="flex items-center border-l border-border-restrained pl-2">
+      <div className="flex items-center gap-2 border-l border-border-restrained pl-2">
         <button
           type="button"
           onClick={() => onAttackFocusChange(!attackFocus)}
@@ -135,9 +154,56 @@ function FlowToolbar({
           <span className="h-1.5 w-1.5 rounded-full bg-alert-crit" />
           Режим фокуса атаки
         </button>
+        {onHideMcastBcastChange ? (
+          <button
+            type="button"
+            onClick={() => onHideMcastBcastChange(!hideMcastBcast)}
+            className={[
+              'rounded px-2 py-0.5 font-mono text-[10px] font-bold',
+              hideMcastBcast
+                ? 'border border-primary-bright/40 bg-primary-violet/15 text-primary-bright'
+                : 'border border-border-restrained text-text-faint hover:text-text-primary',
+            ].join(' ')}
+            title="Скрыть multicast/broadcast только в UI — данные Backend не меняются"
+          >
+            Скрыть mcast/bcast
+          </button>
+        ) : null}
       </div>
     </div>
   )
+}
+
+function toFlowNode(
+  info: TopologyNodeInfo,
+  selected: string | null,
+  focus: boolean,
+  previous?: TopologyFlowNode,
+): TopologyFlowNode {
+  const relevant =
+    info.isCompromised ||
+    Boolean(info.isTarget) ||
+    (info.relatedIncidentIds?.length ?? 0) > 0
+
+  // If page-level position changed (Reset layout / new algorithm / new node), apply it.
+  // If page kept the same committed coords, keep React Flow's live position so an
+  // in-progress drag is not interrupted by REST/WS sync.
+  const pageMoved =
+    !previous ||
+    previous.data.info.position.x !== info.position.x ||
+    previous.data.info.position.y !== info.position.y
+
+  return {
+    id: info.id,
+    type: 'topology' as const,
+    position: pageMoved ? info.position : previous.position,
+    data: {
+      info,
+      selected: selected === info.id,
+      dimmed: focus && !relevant,
+    },
+    draggable: true,
+  }
 }
 
 function TopologyFlowInner({
@@ -146,34 +212,14 @@ function TopologyFlowInner({
   selectedId,
   attackFocus,
   layout,
+  hideMcastBcast = false,
   onSelect,
   onLayoutChange,
   onAttackFocusChange,
+  onHideMcastBcastChange,
+  onPositionsChange,
+  onResetLayout,
 }: TopologyCanvasProps) {
-  const buildNodes = useCallback(
-    (_mode: LayoutMode, selected: string | null, focus: boolean): TopologyFlowNode[] => {
-      // Positions come from page-level applyLayout (client-side only).
-      return graphNodes.map((info) => {
-        const relevant =
-          info.isCompromised ||
-          Boolean(info.isTarget) ||
-          (info.relatedIncidentIds?.length ?? 0) > 0
-        return {
-          id: info.id,
-          type: 'topology' as const,
-          position: info.position,
-          data: {
-            info,
-            selected: selected === info.id,
-            dimmed: focus && !relevant,
-          },
-          draggable: true,
-        }
-      })
-    },
-    [graphNodes],
-  )
-
   const buildEdges = useCallback(
     (focus: boolean): Edge[] => {
       return graphEdges.map((edge) => {
@@ -200,15 +246,21 @@ function TopologyFlowInner({
     [graphEdges],
   )
 
-  const [nodes, setNodes, onNodesChange] = useNodesState(
-    buildNodes(layout, selectedId, attackFocus),
+  const [nodes, setNodes, onNodesChange] = useNodesState<TopologyFlowNode>(
+    graphNodes.map((info) => toFlowNode(info, selectedId, attackFocus)),
   )
   const [edges, setEdges, onEdgesChange] = useEdgesState(buildEdges(attackFocus))
 
+  // Sync graph data without wiping coordinates of nodes that already exist in RF state.
   useEffect(() => {
-    setNodes(buildNodes(layout, selectedId, attackFocus))
+    setNodes((prev) => {
+      const prevById = new Map(prev.map((n) => [n.id, n]))
+      return graphNodes.map((info) =>
+        toFlowNode(info, selectedId, attackFocus, prevById.get(info.id)),
+      )
+    })
     setEdges(buildEdges(attackFocus))
-  }, [attackFocus, buildEdges, buildNodes, layout, selectedId, setEdges, setNodes])
+  }, [attackFocus, buildEdges, graphNodes, selectedId, setEdges, setNodes])
 
   const onNodeClick: NodeMouseHandler = useCallback(
     (_event, node) => {
@@ -220,6 +272,13 @@ function TopologyFlowInner({
   const onPaneClick = useCallback(() => {
     onSelect(null)
   }, [onSelect])
+
+  const handleNodeDragStop: OnNodeDrag = useCallback(
+    (_event, node) => {
+      onPositionsChange?.([{ id: node.id, position: { ...node.position } }])
+    },
+    [onPositionsChange],
+  )
 
   const legend = useMemo(
     () => (
@@ -255,6 +314,7 @@ function TopologyFlowInner({
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
+        onNodeDragStop={handleNodeDragStop}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.4}
@@ -282,8 +342,11 @@ function TopologyFlowInner({
         <FlowToolbar
           layout={layout}
           attackFocus={attackFocus}
+          hideMcastBcast={hideMcastBcast}
           onLayoutChange={onLayoutChange}
           onAttackFocusChange={onAttackFocusChange}
+          onHideMcastBcastChange={onHideMcastBcastChange}
+          onResetLayout={onResetLayout}
         />
       </ReactFlow>
       {legend}

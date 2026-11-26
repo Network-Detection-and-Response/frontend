@@ -194,7 +194,7 @@ export function NodeInspector({ node, relatedIncidents, onClose }: NodeInspector
           </div>
           {relatedIncidents.length === 0 ? (
             <div className="rounded-xl border border-border-restrained bg-canvas/90 p-3 font-mono text-[11px] text-text-faint">
-              Нет связанных инцидентов в мок-данных
+              Нет связанных инцидентов для этого узла
             </div>
           ) : (
             <div className="space-y-2">
@@ -254,7 +254,7 @@ export function NodeInspector({ node, relatedIncidents, onClose }: NodeInspector
           icon="terminal"
           fullWidth
           disabled
-          title="PCAP появится после интеграции сенсора"
+          title="PCAP не предоставляется API — захват только на Sensor (Npcap)"
         >
           Снять PCAP-дамп
         </ActionButton>

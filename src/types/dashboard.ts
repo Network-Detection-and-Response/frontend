@@ -12,10 +12,12 @@ export type KpiCardData = {
   footerRight: string
 }
 
+/** Minute bucket from GET /api/v1/stats/timeseries — not PPS. */
 export type TrafficPoint = {
   time: string
-  inboundPps: number
-  outboundPps: number
+  flows: number
+  packets: number
+  bytes: number
 }
 
 export type ProtocolShare = {
@@ -26,6 +28,7 @@ export type ProtocolShare = {
 
 export type TcpFlagShare = {
   name: string
+  count: number
   percent: number
   tone: 'critical' | 'default' | 'rose' | 'muted'
 }
@@ -47,12 +50,17 @@ export type TopologyPreviewEdge = {
   attack?: boolean
 }
 
+export type SensorActivity = 'active' | 'idle' | 'stale'
+
 export type SensorProbe = {
   id: string
   name: string
   detail: string
   throughput: string
   meta: string
+  activity: SensorActivity
+  lastBatchAt: string
+  flowsLast5m: number
   stressed?: boolean
 }
 
@@ -70,6 +78,21 @@ export type DashboardUnavailable = {
   tcpFlags: boolean
   sensorFleet: boolean
   agentVerdict: boolean
+  recentFlows: boolean
+}
+
+export type RecentFlowRow = {
+  id: string
+  observedAt: string
+  observedAtLabel: string
+  srcIp: string
+  dstIp: string
+  srcPort: number
+  dstPort: number
+  protocol: string
+  packets: number
+  bytes: number
+  bytesLabel: string
 }
 
 /** UI model for Dashboard — real API or mock demo mode. */
@@ -96,6 +119,8 @@ export type DashboardOverview = {
   agent: AgentHighlight | null
   incidents: Incident[]
   incidentTotals: { all: number; confirmed: number; falsePositive: number }
+  recentFlows: RecentFlowRow[]
+  recentFlowsTotal: number
   sensors: SensorProbe[] | null
   sensorsOnlineLabel?: string
   sensorsTotalThroughput?: string

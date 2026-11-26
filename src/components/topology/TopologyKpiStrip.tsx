@@ -63,13 +63,13 @@ export function TopologyKpiStrip({ summary }: TopologyKpiStripProps) {
         <div className="flex items-center justify-between rounded-xl border border-border-restrained bg-surface-panel/90 px-4 py-2.5 shadow-sm transition-all hover:border-primary-violet/40">
           <div>
             <div className="font-mono text-[10px] tracking-wider text-text-muted uppercase">
-              Sensor fleet / latency
+              Sensor / latency
             </div>
             <div className="font-display mt-0.5 text-xl font-bold tracking-tight text-text-primary">
               {summary.sensorsOnline}
             </div>
             <div className="mt-0.5 font-mono text-[10px] text-text-muted">
-              Нет API парка сенсоров · latency {summary.latency}
+              Activity — на Dashboard · latency {summary.latency}
             </div>
           </div>
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-restrained bg-surface-elevated text-primary-bright">

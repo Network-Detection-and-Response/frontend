@@ -1,10 +1,16 @@
 import { UnavailableBlock } from '@/components/ui/UnavailableBlock'
-import type { SensorProbe } from '@/types/dashboard'
+import type { SensorActivity, SensorProbe } from '@/types/dashboard'
 
 type SensorFleetProps = {
   sensors: SensorProbe[] | null
   onlineLabel?: string
   totalThroughput?: string
+}
+
+const activityDot: Record<SensorActivity, string> = {
+  active: 'bg-primary-bright',
+  idle: 'bg-accent-rose',
+  stale: 'bg-text-faint',
 }
 
 export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFleetProps) {
@@ -13,16 +19,16 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
       <div className="flex h-full flex-col p-6">
         <div className="border-b border-border-restrained pb-3">
           <div className="font-mono text-[10px] font-semibold tracking-[0.2em] text-primary-bright uppercase">
-            Сенсорная сеть
+            Активность сенсоров
           </div>
           <h3 className="font-display text-lg font-bold text-text-primary">
-            Парк сенсоров
+            Sensor activity
           </h3>
         </div>
         <UnavailableBlock
           className="mt-4 min-h-[240px] flex-1"
-          title="Sensor fleet недоступен"
-          description="Backend не публикует API парка сенсоров. Sensor работает вне Compose; фиктивный список не показывается."
+          title="Нет данных о сенсорах"
+          description="stats/overview.sensors пуст за lookback 24h. Статус online не показывается — только active/idle/stale по observed_at."
         />
       </div>
     )
@@ -34,10 +40,10 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
         <div className="flex items-center justify-between border-b border-border-restrained pb-3">
           <div>
             <div className="font-mono text-[10px] font-semibold tracking-[0.2em] text-primary-bright uppercase">
-              Сенсорная сеть
+              Активность сенсоров
             </div>
             <h3 className="font-display text-lg font-bold text-text-primary">
-              Телеметрия парка сенсоров
+              По батчам network_flows
             </h3>
           </div>
           {onlineLabel ? (
@@ -62,9 +68,8 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
                 <div
                   className={[
                     'h-2 w-2 rounded-full',
-                    sensor.stressed
-                      ? 'animate-pulse bg-accent-rose'
-                      : 'bg-primary-bright',
+                    activityDot[sensor.activity],
+                    sensor.activity === 'active' ? 'animate-pulse' : '',
                   ].join(' ')}
                 />
                 <div>
@@ -79,7 +84,11 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
                 <div
                   className={[
                     'text-[10px]',
-                    sensor.stressed ? 'text-accent-rose' : 'text-text-faint',
+                    sensor.activity === 'stale'
+                      ? 'text-accent-rose'
+                      : sensor.activity === 'idle'
+                        ? 'text-text-muted'
+                        : 'text-primary-bright',
                   ].join(' ')}
                 >
                   {sensor.meta}
@@ -92,7 +101,7 @@ export function SensorFleet({ sensors, onlineLabel, totalThroughput }: SensorFle
 
       {totalThroughput ? (
         <div className="mt-4 flex items-center justify-between border-t border-border-restrained pt-3 font-mono text-[11px] text-text-faint">
-          <span>Общая скорость приёма:</span>
+          <span>Сумма flows за 5 минут:</span>
           <span className="font-bold text-primary-bright">{totalThroughput}</span>
         </div>
       ) : null}
