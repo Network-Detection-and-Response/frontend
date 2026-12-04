@@ -37,7 +37,7 @@ describe('account telegram linking contracts', () => {
       deep_link: 'https://t.me/bot?start=x',
     }
     expect(isCompletedLinkFromTokenOnly(token, { linked: false })).toBe(false)
-    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE).toMatch(/не меняется/i)
+    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE).toMatch(/после подтверждения ботом/i)
   })
 
   it('connect and unlink endpoints match Backend routes', () => {

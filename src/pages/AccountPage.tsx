@@ -61,6 +61,16 @@ export function AccountPage() {
     }
   }, [reloadLink])
 
+  // While a deep link is outstanding, poll status so return-from-Telegram updates UI
+  // without requiring a manual refresh (still only shows linked after Consume succeeds).
+  useEffect(() => {
+    if (!issuedToken || linkStatus?.linked) return
+    const id = window.setInterval(() => {
+      void reloadLink()
+    }, 3000)
+    return () => window.clearInterval(id)
+  }, [issuedToken, linkStatus?.linked, reloadLink])
+
   const issueLinkToken = useCallback(async () => {
     setBusy(true)
     setError(null)

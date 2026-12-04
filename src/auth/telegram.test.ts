@@ -27,8 +27,8 @@ describe('telegram helpers', () => {
     vi.unstubAllGlobals()
   })
 
-  it('pending confirmation message does not claim linked status', () => {
-    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE).toMatch(/следующего этапа/i)
-    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE.toLowerCase()).not.toContain('уже подключён')
+  it('pending confirmation message does not claim linked status yet', () => {
+    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE).toMatch(/Start/i)
+    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE.toLowerCase()).not.toMatch(/уже подключён/)
   })
 })
