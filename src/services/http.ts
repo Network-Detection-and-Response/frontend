@@ -75,6 +75,22 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return payload as T
 }
 
+export async function apiPut<T>(path: string, body: unknown): Promise<T> {
+  const response = await apiFetch(path, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw await parseError(response)
+  }
+
+  const payload = (await response.json()) as { data?: T } | T
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return (payload as { data: T }).data
+  }
+  return payload as T
+}
+
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   const response = await apiFetch(path, {
     method: 'POST',

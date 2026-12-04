@@ -9,6 +9,7 @@ import {
 import { ActionButton, Panel, SectionEyebrow } from '@/components/ui'
 import { formatDateTime } from '@/lib/format'
 import { ApiClientError } from '@/services/types'
+import { AccountNotifications } from '@/pages/AccountNotifications'
 import {
   createTelegramLinkToken,
   fetchTelegramLink,
@@ -251,6 +252,13 @@ export function AccountPage() {
           </ActionButton>
         </div>
       </Panel>
+
+      <AccountNotifications
+        telegramLinked={linked}
+        linkLoading={linkLoading}
+        linkBusy={busy}
+        onRequestLink={() => void issueLinkToken()}
+      />
     </div>
   )
 }

@@ -188,6 +188,17 @@ Frontend уже умеет разбирать такой формат (`src/serv
 
 ---
 
+## Аккаунт и Telegram
+
+На `/account` доступны:
+
+- привязка / отключение Telegram (существующий flow);
+- блок **«Уведомления в Telegram»**: toggle, порог `MEDIUM|HIGH|CRITICAL`, статус `effective.can_receive`.
+
+API: `GET|PUT /api/v1/telegram/notification-settings` (session; PUT через cookie CSRF Origin). BotFather token во Frontend **не** передаётся.
+
+---
+
 ## Важно по продуктовым правилам
 
 - Автоизоляция / quarantine в UI **disabled** — только текст рекомендации.
