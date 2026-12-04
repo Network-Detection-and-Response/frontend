@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { AUTH_EXPIRED_EVENT } from '@/auth/sessionEvents'
 import type { AuthStatus, AuthUser, LoginPayload, RegisterPayload } from '@/auth/types'
 import * as authApi from '@/services/authService'
 import { ApiClientError } from '@/services/types'
@@ -45,6 +46,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  useEffect(() => {
+    const onExpired = () => {
+      setUser(null)
+      setStatus((prev) => (prev === 'loading' ? prev : 'unauthenticated'))
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
+  }, [])
 
   const login = useCallback(async (payload: LoginPayload) => {
     const me = await authApi.login(payload)

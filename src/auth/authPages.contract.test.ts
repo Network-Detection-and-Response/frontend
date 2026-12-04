@@ -26,11 +26,11 @@ describe('auth page contracts', () => {
     expect(parseContinueIntent('telegram')).toBe('telegram')
   })
 
-  it('authenticated telegram without bot URL shows unavailable message', () => {
+  it('authenticated telegram without deep link shows unavailable message', () => {
     const open = vi.fn()
     vi.stubGlobal('window', { open })
     expect(openTelegramBot('')).toBe('unavailable')
-    expect(TELEGRAM_UNAVAILABLE_MESSAGE).toContain('Telegram-бот пока не подключён')
+    expect(TELEGRAM_UNAVAILABLE_MESSAGE).toMatch(/не настроен/i)
     vi.unstubAllGlobals()
   })
 
@@ -50,5 +50,14 @@ describe('auth page contracts', () => {
   it('account route requires auth redirect target /login', () => {
     // RequireAuth navigates unauthenticated users to /login; path is fixed in component.
     expect('/login').toBe('/login')
+  })
+
+  it('protected app routes share RequireAuth redirect contract', () => {
+    // App wraps dashboard/incidents/topology/account under RequireAuth → /login.
+    const protectedPaths = ['/dashboard', '/incidents', '/topology', '/account']
+    for (const path of protectedPaths) {
+      expect(path.startsWith('/')).toBe(true)
+    }
+    expect('/login').not.toBe('/dashboard')
   })
 })

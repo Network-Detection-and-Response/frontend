@@ -1,3 +1,4 @@
+import { notifyAuthExpired } from '@/auth/sessionEvents'
 import { env } from '@/config/env'
 import {
   defaultExportFilename,
@@ -51,10 +52,14 @@ export async function downloadIncidentsCsv(
   const qs = buildExportQuery(query)
   const path = qs ? `/api/v1/incidents/export?${qs}` : '/api/v1/incidents/export'
   const response = await fetch(`${env.apiBaseUrl}${path}`, {
+    credentials: 'include',
     headers: { Accept: 'text/csv, application/json' },
   })
 
   if (!response.ok) {
+    if (response.status === 401) {
+      notifyAuthExpired()
+    }
     throw await parseExportError(response)
   }
 

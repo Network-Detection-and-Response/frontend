@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { saveContinueIntent } from '@/auth/continueIntent'
-import { openTelegramBot, TELEGRAM_UNAVAILABLE_MESSAGE } from '@/auth/telegram'
 import { ActionButton } from '@/components/ui'
-import { env } from '@/config/env'
 
 type Props = {
   compact?: boolean
@@ -12,13 +10,11 @@ type Props = {
 }
 
 export function TelegramConnectButton({ compact = false, className }: Props) {
-  const { status, refresh } = useAuth()
+  const { status } = useAuth()
   const navigate = useNavigate()
-  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function onClick() {
-    setNotice(null)
     setBusy(true)
     try {
       if (status === 'loading') return
@@ -29,11 +25,8 @@ export function TelegramConnectButton({ compact = false, className }: Props) {
         return
       }
 
-      await refresh()
-      const result = openTelegramBot(env.telegramBotUrl)
-      if (result === 'unavailable') {
-        setNotice(TELEGRAM_UNAVAILABLE_MESSAGE)
-      }
+      // Account page owns link-token issuance and honest pending-confirmation UX.
+      navigate('/account?connect=telegram')
     } finally {
       setBusy(false)
     }
@@ -46,15 +39,10 @@ export function TelegramConnectButton({ compact = false, className }: Props) {
         icon="send"
         disabled={busy || status === 'loading'}
         onClick={() => void onClick()}
-        title="Подключить уведомления в Telegram"
+        title="Подключить Telegram"
       >
-        {compact ? 'Telegram' : 'Подключить уведомления в Telegram'}
+        {compact ? 'Telegram' : 'Подключить Telegram'}
       </ActionButton>
-      {notice ? (
-        <p className="mt-2 max-w-xs text-xs text-text-muted" role="status">
-          {notice}
-        </p>
-      ) : null}
     </div>
   )
 }

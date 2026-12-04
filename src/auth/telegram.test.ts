@@ -1,28 +1,34 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openTelegramBot, TELEGRAM_UNAVAILABLE_MESSAGE } from '@/auth/telegram'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  openTelegramBot,
+  openTelegramDeepLink,
+  TELEGRAM_PENDING_CONFIRMATION_MESSAGE,
+  TELEGRAM_UNAVAILABLE_MESSAGE,
+} from '@/auth/telegram'
 
-describe('telegram connect helper', () => {
-  afterEach(() => {
+describe('telegram helpers', () => {
+  it('reports unavailable when deep link is empty', () => {
+    const open = vi.fn()
+    vi.stubGlobal('window', { open })
+    expect(openTelegramDeepLink('')).toBe('unavailable')
+    expect(openTelegramDeepLink(undefined)).toBe('unavailable')
+    expect(open).not.toHaveBeenCalled()
+    expect(TELEGRAM_UNAVAILABLE_MESSAGE).toMatch(/не настроен/i)
     vi.unstubAllGlobals()
   })
 
-  it('returns unavailable when URL is empty', () => {
+  it('opens backend deep link without inventing username', () => {
     const open = vi.fn()
     vi.stubGlobal('window', { open })
-    expect(openTelegramBot('')).toBe('unavailable')
-    expect(openTelegramBot(undefined)).toBe('unavailable')
-    expect(open).not.toHaveBeenCalled()
-    expect(TELEGRAM_UNAVAILABLE_MESSAGE).toMatch(/не подключён/i)
+    const url = 'https://t.me/ndr_bot?start=ONE_TIME_TOKEN'
+    expect(openTelegramDeepLink(url)).toBe('opened')
+    expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
+    expect(openTelegramBot(url)).toBe('opened')
+    vi.unstubAllGlobals()
   })
 
-  it('opens bot URL with noopener', () => {
-    const open = vi.fn()
-    vi.stubGlobal('window', { open })
-    expect(openTelegramBot('https://t.me/example_bot')).toBe('opened')
-    expect(open).toHaveBeenCalledWith(
-      'https://t.me/example_bot',
-      '_blank',
-      'noopener,noreferrer',
-    )
+  it('pending confirmation message does not claim linked status', () => {
+    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE).toMatch(/следующего этапа/i)
+    expect(TELEGRAM_PENDING_CONFIRMATION_MESSAGE.toLowerCase()).not.toContain('уже подключён')
   })
 })

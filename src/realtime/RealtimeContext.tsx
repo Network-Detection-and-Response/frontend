@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useAuth } from '@/auth/AuthContext'
 import { env } from '@/config/env'
 import type { WsEnvelope, WsEventType } from '@/services/apiTypes'
 import {
@@ -35,7 +36,8 @@ const CRITICAL_TYPES: WsEventType[] = ['INCIDENT_ALERT']
 const TELEMETRY_DEBOUNCE_MS = 900
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
-  const enabled = !env.useMocks
+  const { status: authStatus } = useAuth()
+  const enabled = !env.useMocks && authStatus === 'authenticated'
   const [status, setStatus] = useState<WsConnectionStatus>(
     enabled ? 'idle' : 'disabled',
   )
@@ -86,6 +88,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!enabled) {
+      if (clientRef.current) {
+        clientRef.current.disconnect()
+        clientRef.current = null
+      }
       setStatus('disabled')
       return
     }

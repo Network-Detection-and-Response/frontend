@@ -1,3 +1,4 @@
+import { notifyAuthExpired } from '@/auth/sessionEvents'
 import { env } from '@/config/env'
 import { ApiClientError, type ApiErrorBody } from '@/services/types'
 
@@ -14,13 +15,39 @@ async function parseError(response: Response): Promise<ApiClientError> {
   }
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
+function handleAuthFailure(response: Response): void {
+  if (response.status === 401) {
+    notifyAuthExpired()
+  }
+}
+
+/**
+ * Cookie session + browser Origin header satisfy Backend ProtectStateChange CSRF
+ * for same-site and allow-listed cross-origin SPA calls (no custom CSRF token).
+ */
+async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json')
+  }
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
   const response = await fetch(`${env.apiBaseUrl}${path}`, {
-    headers: {
-      Accept: 'application/json',
-    },
+    ...init,
+    credentials: 'include',
+    headers,
   })
 
+  if (!response.ok) {
+    handleAuthFailure(response)
+  }
+  return response
+}
+
+export async function apiGet<T>(path: string): Promise<T> {
+  const response = await apiFetch(path, { method: 'GET' })
   if (!response.ok) {
     throw await parseError(response)
   }
@@ -33,20 +60,52 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+  const response = await apiFetch(path, {
     method: 'PATCH',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
     body: JSON.stringify(body),
   })
-
   if (!response.ok) {
     throw await parseError(response)
   }
 
   const payload = (await response.json()) as { data?: T } | T
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return (payload as { data: T }).data
+  }
+  return payload as T
+}
+
+export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  const response = await apiFetch(path, {
+    method: 'POST',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw await parseError(response)
+  }
+
+  const payload = (await response.json()) as { data?: T } | T
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return (payload as { data: T }).data
+  }
+  return payload as T
+}
+
+export async function apiDelete<T>(path: string): Promise<T> {
+  const response = await apiFetch(path, { method: 'DELETE' })
+  if (!response.ok) {
+    throw await parseError(response)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  const text = await response.text()
+  if (!text) {
+    return undefined as T
+  }
+  const payload = JSON.parse(text) as { data?: T } | T
   if (payload && typeof payload === 'object' && 'data' in payload) {
     return (payload as { data: T }).data
   }
