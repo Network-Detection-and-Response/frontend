@@ -11,11 +11,13 @@ type IncidentsFilterBarProps = {
   event: EventFilter
   srcQuery: string
   macQuery: string
+  exporting?: boolean
   onSeverityChange: (value: SeverityFilter) => void
   onStatusChange: (value: StatusFilter) => void
   onEventChange: (value: EventFilter) => void
   onSrcQueryChange: (value: string) => void
   onMacQueryChange: (value: string) => void
+  onExportCsv: () => void
 }
 
 export function IncidentsFilterBar({
@@ -25,11 +27,13 @@ export function IncidentsFilterBar({
   event,
   srcQuery,
   macQuery,
+  exporting = false,
   onSeverityChange,
   onStatusChange,
   onEventChange,
   onSrcQueryChange,
   onMacQueryChange,
+  onExportCsv,
 }: IncidentsFilterBarProps) {
   const severityTabs: { key: SeverityFilter; label: string; className?: string }[] = [
     { key: 'ALL', label: `Все (${summary.total})` },
@@ -127,12 +131,19 @@ export function IncidentsFilterBar({
         </button>
         <button
           type="button"
-          disabled
-          title="Экспорт CSV отсутствует на Backend — функция отключена"
-          className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-primary-violet/70 px-3 py-1.5 font-mono text-[11px] font-semibold text-white opacity-80"
+          disabled={exporting}
+          onClick={onExportCsv}
+          title={
+            exporting
+              ? 'Формирование CSV…'
+              : 'Скачать инциденты из PostgreSQL (фильтры severity/status)'
+          }
+          className="flex items-center gap-1.5 rounded-lg bg-primary-violet px-3 py-1.5 font-mono text-[11px] font-semibold text-white transition-opacity hover:bg-primary-violet/90 disabled:cursor-wait disabled:opacity-70"
         >
-          <span className="material-symbols-outlined text-[14px]">download</span>
-          <span>Экспорт CSV</span>
+          <span className="material-symbols-outlined text-[14px]">
+            {exporting ? 'hourglass_top' : 'download'}
+          </span>
+          <span>{exporting ? 'Экспорт…' : 'Экспорт CSV'}</span>
         </button>
       </div>
     </section>

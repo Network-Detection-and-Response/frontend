@@ -11,6 +11,7 @@ import { IncidentsTable } from '@/components/incidents/IncidentsTable'
 import { DataSourceBadge, EmptyState, LoadingBlock, Panel } from '@/components/ui'
 import { useAsyncResource } from '@/hooks/useAsyncResource'
 import { useRealtime } from '@/realtime/RealtimeContext'
+import { downloadIncidentsCsv } from '@/services/exportService'
 import { getIncidents, updateIncidentStatus } from '@/services/incidentsService'
 import type { Incident, IncidentStatus } from '@/types/incident'
 
@@ -26,6 +27,9 @@ export function IncidentsPage() {
   const [macQuery, setMacQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [exportInfo, setExportInfo] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [localIncidents, setLocalIncidents] = useState<Incident[] | null>(null)
 
@@ -105,6 +109,34 @@ export function IncidentsPage() {
     }
   }
 
+  async function handleExportCsv() {
+    setExportError(null)
+    setExportInfo(null)
+    setExporting(true)
+    try {
+      const result = await downloadIncidentsCsv({ severity, status })
+      const parts = [
+        `Скачан файл ${result.filename}`,
+        `строк: ${result.returned}`,
+      ]
+      if (result.truncated) {
+        parts.push('выгрузка обрезана лимитом Backend (макс. 5000)')
+      }
+      if (event !== 'ALL' || srcQuery.trim() || macQuery.trim()) {
+        parts.push(
+          'клиентские фильтры event/IP/MAC на CSV не применяются — только severity/status',
+        )
+      }
+      setExportInfo(parts.join(' · '))
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Не удалось экспортировать CSV',
+      )
+    } finally {
+      setExporting(false)
+    }
+  }
+
   if (loading && !data) {
     return <LoadingBlock label="Загрузка инцидентов…" className="min-h-[420px]" />
   }
@@ -145,16 +177,28 @@ export function IncidentsPage() {
         event={event}
         srcQuery={srcQuery}
         macQuery={macQuery}
+        exporting={exporting}
         onSeverityChange={setSeverity}
         onStatusChange={setStatus}
         onEventChange={setEvent}
         onSrcQueryChange={setSrcQuery}
         onMacQueryChange={setMacQuery}
+        onExportCsv={handleExportCsv}
       />
 
       {statusError ? (
         <Panel className="border-alert-crit/40 p-3 font-mono text-[11px] text-alert-crit">
           {statusError}
+        </Panel>
+      ) : null}
+      {exportError ? (
+        <Panel className="border-alert-crit/40 p-3 font-mono text-[11px] text-alert-crit">
+          {exportError}
+        </Panel>
+      ) : null}
+      {exportInfo ? (
+        <Panel className="border-primary-violet/30 p-3 font-mono text-[11px] text-text-muted">
+          {exportInfo}
         </Panel>
       ) : null}
 
@@ -164,7 +208,7 @@ export function IncidentsPage() {
             <EmptyState
               icon="shield"
               title="Инцидентов пока нет"
-              description="GET /api/v1/incidents вернул total=0. Это ожидаемо без ML. Демонстрационные записи не создаются."
+              description="GET /api/v1/incidents вернул total=0. Инциденты появляются только когда ML и Decision Agent подтверждают атаку выше порога. Демо-записи не создаются."
               className="min-h-[320px]"
             />
           ) : filtered.length === 0 ? (

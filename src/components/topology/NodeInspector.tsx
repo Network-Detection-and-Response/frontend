@@ -1,10 +1,18 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RecommendationCallout } from '@/components/ui/RecommendationCallout'
 import { SectionEyebrow } from '@/components/ui/SectionEyebrow'
 import { SeverityBadge } from '@/components/ui/SeverityBadge'
+import { UnavailableActionNotice } from '@/components/ui/UnavailableActionNotice'
 import { cn } from '@/lib/cn'
+import {
+  ISOLATION_ARCHITECTURE_NOTES,
+  ISOLATION_UNAVAILABLE_REASON,
+  PCAP_ARCHITECTURE_NOTES,
+  PCAP_UNAVAILABLE_REASON,
+} from '@/lib/responseActions'
 import type { Incident } from '@/types/incident'
 import type { TopologyNodeInfo } from '@/types/topology'
 
@@ -14,7 +22,11 @@ type NodeInspectorProps = {
   onClose: () => void
 }
 
+type NoticeKind = 'isolation' | 'pcap' | null
+
 export function NodeInspector({ node, relatedIncidents, onClose }: NodeInspectorProps) {
+  const [notice, setNotice] = useState<NoticeKind>(null)
+
   if (!node) {
     return (
       <aside className="flex h-full w-[410px] shrink-0 flex-col border-l border-border-restrained bg-surface-panel/95 backdrop-blur-xl">
@@ -244,8 +256,8 @@ export function NodeInspector({ node, relatedIncidents, onClose }: NodeInspector
           tone="critical"
           icon="block"
           fullWidth
-          disabled
-          title="Автоматическая блокировка не выполняется"
+          title="Показать, почему изоляция недоступна"
+          onClick={() => setNotice('isolation')}
         >
           Изоляция (рекомендация)
         </ActionButton>
@@ -253,11 +265,50 @@ export function NodeInspector({ node, relatedIncidents, onClose }: NodeInspector
           tone="secondary"
           icon="terminal"
           fullWidth
-          disabled
-          title="PCAP не предоставляется API — захват только на Sensor (Npcap)"
+          title="Показать, почему PCAP недоступен"
+          onClick={() => setNotice('pcap')}
         >
           Снять PCAP-дамп
         </ActionButton>
+        <UnavailableActionNotice
+          open={notice === 'isolation'}
+          title="Изоляция недоступна"
+          reason={ISOLATION_UNAVAILABLE_REASON}
+          details={[
+            { label: 'Узел', value: node.label },
+            { label: 'IP', value: node.ip || '—' },
+            { label: 'MAC', value: node.mac || '—' },
+            {
+              label: 'Статус угрозы',
+              value: node.isCompromised
+                ? 'скомпрометирован'
+                : node.isTarget
+                  ? 'цель атаки'
+                  : 'без флага атаки',
+            },
+            {
+              label: 'Рекомендация',
+              value: node.recommendedAction || 'Нет текста рекомендации',
+            },
+          ]}
+          architectureNotes={ISOLATION_ARCHITECTURE_NOTES}
+          onClose={() => setNotice(null)}
+        />
+        <UnavailableActionNotice
+          open={notice === 'pcap'}
+          title="Снятие PCAP недоступно"
+          reason={PCAP_UNAVAILABLE_REASON}
+          details={[
+            { label: 'Узел', value: node.label },
+            { label: 'IP', value: node.ip || '—' },
+            {
+              label: 'Доступно сейчас',
+              value: 'Npcap → Flow metadata → Backend (без сохранения PCAP)',
+            },
+          ]}
+          architectureNotes={PCAP_ARCHITECTURE_NOTES}
+          onClose={() => setNotice(null)}
+        />
         <div className="pt-1 text-center">
           <Link
             to="/incidents"

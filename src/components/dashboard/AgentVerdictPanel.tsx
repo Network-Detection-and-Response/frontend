@@ -1,8 +1,14 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Panel } from '@/components/ui/Panel'
 import { RecommendationCallout } from '@/components/ui/RecommendationCallout'
+import { UnavailableActionNotice } from '@/components/ui/UnavailableActionNotice'
 import { UnavailableBlock } from '@/components/ui/UnavailableBlock'
+import {
+  ISOLATION_ARCHITECTURE_NOTES,
+  ISOLATION_UNAVAILABLE_REASON,
+} from '@/lib/responseActions'
 import type { AgentHighlight } from '@/types/dashboard'
 
 type AgentVerdictPanelProps = {
@@ -10,12 +16,14 @@ type AgentVerdictPanelProps = {
 }
 
 export function AgentVerdictPanel({ agent }: AgentVerdictPanelProps) {
+  const [showIsolationNotice, setShowIsolationNotice] = useState(false)
+
   if (!agent) {
     return (
       <Panel className="p-6">
         <UnavailableBlock
           title="Вердикт агента недоступен"
-          description="Нет инцидентов HIGH/CRITICAL. ML отключён — attack probability и демо-вердикты не показываются."
+          description="Нет инцидентов HIGH/CRITICAL за текущую выборку. Вердикт агента появляется после реального инцидента от ML + Decision Agent."
         />
       </Panel>
     )
@@ -55,8 +63,8 @@ export function AgentVerdictPanel({ agent }: AgentVerdictPanelProps) {
           <ActionButton
             tone="critical"
             icon="block"
-            disabled
-            title="Автоматическая блокировка не выполняется — только рекомендация оператору"
+            title="Показать, почему изоляция недоступна"
+            onClick={() => setShowIsolationNotice(true)}
           >
             Изоляция (рекомендация)
           </ActionButton>
@@ -68,6 +76,25 @@ export function AgentVerdictPanel({ agent }: AgentVerdictPanelProps) {
             К журналу инцидентов
           </Link>
         </div>
+      </div>
+
+      <div className="relative z-10 mt-4">
+        <UnavailableActionNotice
+          open={showIsolationNotice}
+          title="Изоляция недоступна"
+          reason={ISOLATION_UNAVAILABLE_REASON}
+          details={[
+            { label: 'Инцидент', value: agent.incidentId },
+            { label: 'Severity', value: agent.severityLabel },
+            {
+              label: 'Уверенность ML',
+              value: `${(agent.mlConfidence * 100).toFixed(1)}%`,
+            },
+            { label: 'Рекомендация', value: agent.recommendedAction },
+          ]}
+          architectureNotes={ISOLATION_ARCHITECTURE_NOTES}
+          onClose={() => setShowIsolationNotice(false)}
+        />
       </div>
     </Panel>
   )

@@ -1,10 +1,18 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RecommendationCallout } from '@/components/ui/RecommendationCallout'
 import { SeverityBadge } from '@/components/ui/SeverityBadge'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { UnavailableActionNotice } from '@/components/ui/UnavailableActionNotice'
 import { cn } from '@/lib/cn'
+import {
+  ISOLATION_ARCHITECTURE_NOTES,
+  ISOLATION_UNAVAILABLE_REASON,
+  PCAP_ARCHITECTURE_NOTES,
+  PCAP_UNAVAILABLE_REASON,
+} from '@/lib/responseActions'
 import type { Incident, IncidentStatus } from '@/types/incident'
 
 type IncidentInspectorProps = {
@@ -20,11 +28,15 @@ const patchableStatuses: IncidentStatus[] = [
   'FALSE_POSITIVE',
 ]
 
+type NoticeKind = 'isolation' | 'pcap' | null
+
 export function IncidentInspector({
   incident,
   onClose,
   onStatusChange,
 }: IncidentInspectorProps) {
+  const [notice, setNotice] = useState<NoticeKind>(null)
+
   if (!incident) {
     return (
       <EmptyState
@@ -105,20 +117,51 @@ export function IncidentInspector({
           <ActionButton
             tone="critical"
             icon="link_off"
-            disabled
-            title="Автоматическая блокировка не выполняется"
+            title="Показать, почему изоляция недоступна"
+            onClick={() => setNotice('isolation')}
           >
             Изоляция (рекомендация)
           </ActionButton>
           <ActionButton
             tone="secondary"
             icon="fingerprint"
-            disabled
-            title="PCAP не предоставляется API — только на Sensor"
+            title="Показать, почему PCAP недоступен"
+            onClick={() => setNotice('pcap')}
           >
             Снять PCAP
           </ActionButton>
         </div>
+
+        <UnavailableActionNotice
+          open={notice === 'isolation'}
+          title="Изоляция недоступна"
+          reason={ISOLATION_UNAVAILABLE_REASON}
+          details={[
+            { label: 'Источник', value: incident.srcIp },
+            { label: 'Назначение', value: incident.dstIp },
+            { label: 'Класс угрозы', value: incident.attackClass },
+            { label: 'Severity', value: incident.severity },
+            { label: 'Рекомендация', value: incident.recommendedAction },
+          ]}
+          architectureNotes={ISOLATION_ARCHITECTURE_NOTES}
+          onClose={() => setNotice(null)}
+        />
+        <UnavailableActionNotice
+          open={notice === 'pcap'}
+          title="Снятие PCAP недоступно"
+          reason={PCAP_UNAVAILABLE_REASON}
+          details={[
+            { label: 'Источник', value: incident.srcIp },
+            { label: 'Назначение', value: incident.dstIp },
+            { label: 'Инцидент', value: incident.id },
+            {
+              label: 'Доступно сейчас',
+              value: 'Flow-метаданные в журнале / Dashboard, без payload',
+            },
+          ]}
+          architectureNotes={PCAP_ARCHITECTURE_NOTES}
+          onClose={() => setNotice(null)}
+        />
 
         <div className="flex flex-wrap gap-1.5">
           <span className="self-center font-mono text-[10px] text-text-faint uppercase">

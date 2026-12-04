@@ -144,7 +144,7 @@ export function adaptDashboardKpis(
       tone: openThreats > 0 ? 'critical' : 'default',
       hint:
         overview.incidents_total === 0
-          ? 'ML отключён — демонстрационные инциденты не создаются'
+          ? 'За период инцидентов нет (ML не создаёт записи без атаки выше порога)'
           : `CRITICAL: ${critical} · HIGH: ${high}`,
       footerLeft: `LOW: ${Number(bySev.LOW ?? 0)}`,
       footerRight: `MEDIUM: ${Number(bySev.MEDIUM ?? 0)}`,
